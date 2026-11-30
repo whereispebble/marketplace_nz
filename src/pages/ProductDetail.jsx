@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { FiChevronLeft, FiChevronRight, FiEdit3, FiEye, FiHeart, FiMapPin, FiMaximize2, FiMessageCircle, FiSearch, FiShield, FiStar, FiUsers, FiX } from 'react-icons/fi'
+import { FiChevronLeft, FiChevronRight, FiEdit3, FiHeart, FiMapPin, FiMaximize2, FiMessageCircle, FiSearch, FiShield, FiStar, FiUsers, FiX } from 'react-icons/fi'
 import { supabase } from '../services/supabase'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
@@ -21,7 +21,7 @@ import { VEHICLE_PLACEHOLDER } from '../constants/branding'
 import { useSession } from '../services/session'
 import { isDevSessionActive } from '../services/devAuth'
 import { isUuid } from '../services/validation'
-import { getProductEngagement } from '../services/productEngagement'
+import ProductEngagement from '../components/ProductEngagement'
 
 export default function ProductDetail() {
   const { id } = useParams()
@@ -36,7 +36,6 @@ export default function ProductDetail() {
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [relatedProducts, setRelatedProducts] = useState([])
-  const [engagement, setEngagement] = useState({ views: 0, saves: 0 })
   // Los anuncios reales usan user_id como propietario. seller_id solo existe
   // en algunos datos antiguos/mock.
   const sellerId = product?.user_id || product?.seller_id || product?.seller?.id || 'seller'
@@ -107,15 +106,6 @@ export default function ProductDetail() {
     }
 
     loadRelatedProducts().catch(() => { if (!ignore) setRelatedProducts([]) })
-    return () => { ignore = true }
-  }, [product])
-
-  useEffect(() => {
-    if (!product) return undefined
-    let ignore = false
-    getProductEngagement(product, true)
-      .then(metrics => { if (!ignore) setEngagement(metrics) })
-      .catch(() => { if (!ignore) setEngagement({ views: Number(product.views || 0), saves: 0 }) })
     return () => { ignore = true }
   }, [product])
 
@@ -274,10 +264,7 @@ export default function ProductDetail() {
               {images.length > 1 && (
                 <span className="media-viewer-count">{selectedImage + 1} / {images.length}</span>
               )}
-              <span className="media-viewer-engagement" aria-label={`${engagement.views} users viewed, ${engagement.saves} users saved`}>
-                <span><FiEye />{engagement.views}</span>
-                <span><FiHeart fill={liked ? 'currentColor' : 'none'} />{engagement.saves}</span>
-              </span>
+              <ProductEngagement product={product} recordView viewerId={user?.id} liked={liked} detail />
             </button>
             {images.length > 1 && (
               <div className="thumb-row">
@@ -375,9 +362,6 @@ export default function ProductDetail() {
                     setFavoriteError('')
                     const saved = await toggleFavorite(product)
                     setLiked(saved)
-                    if (user || isDevSessionActive()) {
-                      setEngagement(current => ({ ...current, saves: Math.max(0, current.saves + (saved ? 1 : -1)) }))
-                    }
                   } catch {
                     setFavoriteError('Could not update saved vehicles. Please try again.')
                   } finally { setSavingFavorite(false) }

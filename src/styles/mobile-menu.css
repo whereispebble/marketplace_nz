@@ -46,9 +46,9 @@
 }
 
 .mobile-menu-head img {
-  height: 28px;
-  width: auto;
-  max-width: 160px;
+  height: auto;
+  width: 180px;
+  max-width: 100%;
   object-fit: contain;
 }
 

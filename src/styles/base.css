@@ -26,13 +26,13 @@
 }
 
 :root {
-  --bg: var(--outsee-paper);
+  --bg: var(--brand-paper);
   --surface: #fffefb;
   --surface-soft: #e8f2eb;
-  --ink: var(--outsee-pine);
+  --ink: var(--brand-pine);
   --muted: #4e6258;
   --line: #d6e1d8;
-  --accent: var(--outsee-green);
+  --accent: var(--brand-green);
   --accent-dark: #065b37;
   --blue: #1f7a8c;
   --rose: #ef476f;

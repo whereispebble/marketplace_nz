@@ -137,7 +137,7 @@ export default function Register() {
       <main className="form-shell">
         <section className="panel panel-pad auth-card" style={{ textAlign: 'center' }}>
           <div className="login-heading">
-            <Link to="/" className="brand" aria-label="Outsee home">
+            <Link to="/" className="brand" aria-label="RoadMarket home">
               <BrandLogo />
             </Link>
             <h1 className="section-title"><FiCheckCircle className="auth-confirm-icon" aria-hidden="true" /> Check your email</h1>
@@ -153,7 +153,7 @@ export default function Register() {
     <main className="form-shell">
       <section className="panel panel-pad auth-card">
         <div className="login-heading">
-          <Link to="/" className="brand" aria-label="Outsee home">
+          <Link to="/" className="brand" aria-label="RoadMarket home">
             <BrandLogo />
           </Link>
           <h1 className="section-title">Create account</h1>

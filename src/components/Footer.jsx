@@ -53,9 +53,9 @@ export default function Footer() {
       </div>
 
       <div className="container site-footer-bottom">
-        <span>© {year} Outsee. Built in Aotearoa New Zealand.</span>
+        <span>© {year} RoadMarket. Built in Aotearoa New Zealand.</span>
         <span>
-          Outsee is a marketplace. Sellers are responsible for their own listings, so always view a vehicle
+          RoadMarket is a marketplace. Sellers are responsible for their own listings, so always view a vehicle
           in person before paying.
         </span>
       </div>

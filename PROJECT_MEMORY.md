@@ -441,3 +441,18 @@ Petición posterior del usuario: eliminar el mapa y la confirmación, con una in
 - Paleta: verde `#087044` para el símbolo, las acciones y los enlaces; `#065B37` al pasar sobre una acción; pino `#102A24` para texto; crema `#F7F5EF` para el fondo; blanco cálido `#FFFEFB` para paneles y salvia `#E8F2EB` para fondos suaves. Los iconos de acceso directo conservan la variante clara del símbolo sobre pino.
 - La pantalla inicial y las cargas de React comparten un revelado breve del logo y respetan la preferencia de movimiento reducido. Los estados de carga conservan sus textos y no se añade tiempo de espera.
 - Las rutas, los datos, las claves del navegador, la entidad legal, sus contactos y las condiciones siguen igual. Cambios locales, sin publicar.
+
+## 2026-12-01 — RoadMarket
+
+- RoadMarket sustituye a Outsee en la interfaz, ayuda, legales, metadatos y carga inicial. Tras aclarar la referencia, se usa el logo original con el símbolo circular verde y la carretera, y el nombre en pino (imagen aprobada `exec-11e71cc3-715b-41ce-b172-99573cffd78d.png`).
+- Recursos web transparentes e iconos en `public/branding/roadmarket-*`. El logo conserva el nombre completo en móvil y comparte el revelado breve entre HTML y React.
+- Servidor local en `http://127.0.0.1:5173/`. Compilación, lint y 33 pruebas correctos. Portada comprobada en Chrome y recursos locales con respuesta HTTP 200. Cambios locales.
+
+### Mensajería y contadores
+
+- La bandeja consulta los mensajes no leídos y la última vista previa; conserva chats aunque el anuncio sea eliminado o no sea visible para el comprador. Historial paginado completo y estados de reconexión.
+- Los enlaces privados de adjuntos se renuevan antes de caducar y al volver a una conversación; los intentos simultáneos se agrupan. Solo se marca como leído el chat visible, sin vaciar pendientes desde la lista móvil.
+- Indicador numérico de mensajes pendientes en escritorio, cabecera móvil y menú; se oculta a cero y se actualiza al leer/enviar y cada 10 segundos mientras la página sea visible.
+- Tarjetas y ficha consultan totales de visitas únicas autenticadas y likes guardados en Supabase. Lecturas agrupadas para las tarjetas; actualización tras favoritos y periódica. No se muestran ceros ficticios si falla la consulta.
+- `supabase/2026-12-01-product-engagement.sql` elimina la dependencia obsoleta de `location_confirmed` y añade la consulta agregada por lote sin exponer identidades. La comparación de favoritos es compatible con columnas de texto y UUID. El usuario aplicó el SQL corregido en Supabase y se verificaron los totales reales en el listado y en la ficha de Toyota Estima.
+- Build, lint y 39 pruebas correctos. Navegación y chat comprobados con datos de prueba en escritorio/móvil; la cuenta real disponible tenía la bandeja vacía. Los cambios del frontend siguen locales, sin commit ni despliegue.

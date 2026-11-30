@@ -16,6 +16,8 @@ import LoadingScreen from '../components/LoadingScreen'
 import { loadMockVehicles, saveDevListing } from '../services/devData'
 import { isDevSessionActive } from '../services/devAuth'
 import { isUuid } from '../services/validation'
+import { createAttachmentUrlCache, loadConversationMessages, loadInbox, MESSAGES_UPDATED_EVENT, notifyMessagesChanged } from '../services/messaging'
+import { VEHICLE_PLACEHOLDER } from '../constants/branding'
 
 /**
  * Conversaciones de ejemplo a partir de los anuncios de prueba.
@@ -36,7 +38,7 @@ async function buildMockChats() {
     last_message: index === 0
       ? 'Is it still available to view this weekend?'
       : 'Hi, I am interested in this listing.',
-    last_message_at: index === 0 ? '10:30' : 'New',
+    last_message_at: `${new Date().toISOString().slice(0, 10)}T10:30:00`,
     unread: index === 0 ? 2 : 0,
   }))
 }
@@ -97,6 +99,8 @@ export default function Chat() {
   const [sending, setSending] = useState(false)
   const [attachment, setAttachment] = useState(null)
   const [attachmentUrls, setAttachmentUrls] = useState({})
+  const [attachmentCache] = useState(() => createAttachmentUrlCache(supabase))
+  const [messageError, setMessageError] = useState('')
   const [chatReviews, setChatReviews] = useState([])
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
@@ -131,138 +135,163 @@ export default function Chat() {
     return () => { ignore = true }
   }, [])
 
-  // En modo DEV se conservan las conversaciones de ejemplo. Con una cuenta
-  // real se cargan exclusivamente chats y mensajes de Supabase.
   useEffect(() => {
     let ignore = false
+    let timer
+    let busy = false
+    let userId
+
+    async function refreshInbox() {
+      if (ignore || busy || !userId || document.visibilityState === 'hidden') return
+      busy = true
+      clearTimeout(timer)
+      try {
+        const next = await loadInbox(supabase, userId)
+        if (!ignore) setChats(next)
+      } catch {
+        if (!ignore) setMessageError('The inbox could not refresh. Reconnecting…')
+      } finally {
+        busy = false
+        if (!ignore) timer = setTimeout(refreshInbox, 10000)
+      }
+    }
 
     async function loadChats() {
+      setChatsLoading(true)
       if (isDevSessionActive()) {
         const mockChats = await buildMockChats()
         if (ignore) return
-        const allChats = mockChats
-        setChats(allChats)
+        setChats(mockChats)
         setMessages(MOCK_MESSAGES)
         const requested = mockChats.find(chat => String(chat.id) === String(chatId) || String(chat.sellerId) === String(chatId) || String(chat.product?.id) === String(chatId))
-        setSelectedChatId(current => current || requested?.id || allChats[0]?.id || null)
+        setSelectedChatId(requested?.id || mockChats[0]?.id || null)
+        setMobileChatOpen(Boolean(chatId || requestedProductId))
         setChatsLoading(false)
         return
       }
-
       const { data: { user } } = await supabase.auth.getUser()
+      if (ignore) return
       if (!user) { setChatsLoading(false); return }
-      const { data: rows, error } = await supabase.from('chats').select('*').or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`).order('updated_at', { ascending: false })
-      if (error) throw error
-      // The product is the context and identity of every conversation.
-      // Legacy direct chats are deliberately omitted from the frontend.
-      const listingRows = (rows || []).filter(row => row.product_id)
-      const productIds = listingRows.map(row => row.product_id)
-      const participantIds = [...new Set(listingRows.flatMap(row => [row.buyer_id, row.seller_id]).filter(id => id && id !== user.id))]
-      const [{ data: products }, { data: profiles }] = await Promise.all([
-        productIds.length ? supabase.from('products').select('*').in('id', productIds) : Promise.resolve({ data: [] }),
-        participantIds.length ? supabase.from('public_profiles').select('id, username').in('id', participantIds) : Promise.resolve({ data: [] }),
-      ])
-      const productById = new Map((products || []).map(product => [String(product.id), product]))
-      const profileById = new Map((profiles || []).map(profile => [String(profile.id), profile]))
-      const realChats = listingRows.map(row => {
-        const otherId = row.buyer_id === user.id ? row.seller_id : row.buyer_id
-        const product = productById.get(String(row.product_id)) || null
-        return { ...row, sellerId: row.seller_id, otherUserId: otherId, product, other_user: profileById.get(String(otherId))?.username || 'User', last_message: 'Open conversation', last_message_at: row.updated_at ? new Date(row.updated_at).toLocaleDateString() : '', unread: 0 }
-      }).filter(chat => chat.product)
+      userId = user.id
       let requested = chatId
       if (requestedProductId) {
         if (!isUuid(requestedProductId) || (requestedSellerId && !isUuid(requestedSellerId))) throw new Error('Invalid conversation link.')
-        const { data: opened, error: openError } = await supabase.rpc('start_conversation', {
+        const { data: opened, error } = await supabase.rpc('start_conversation', {
           p_product_id: requestedProductId, p_seller_id: requestedSellerId || null,
         })
-        if (openError) throw openError
-        if (ignore) return
+        if (error) throw error
         requested = opened.id
-        if (!realChats.some(chat => chat.id === opened.id)) {
-          const otherId = opened.buyer_id === user.id ? opened.seller_id : opened.buyer_id
-          const [{ data: product }, { data: profile }] = await Promise.all([
-            opened.product_id ? supabase.from('products').select('*').eq('id', opened.product_id).maybeSingle() : Promise.resolve({ data: null }),
-            supabase.from('public_profiles').select('username').eq('id', otherId).maybeSingle(),
-          ])
-          if (!product) throw new Error('Listing unavailable.')
-          realChats.unshift({ ...opened, sellerId: opened.seller_id, otherUserId: otherId, product, other_user: profile?.username || 'User', unread: 0 })
-        }
       }
+      const realChats = await loadInbox(supabase, userId)
       if (ignore) return
       if (requested && !realChats.some(chat => chat.id === requested)) throw new Error('Conversation unavailable.')
       setChats(realChats)
       setSelectedChatId(requested || realChats[0]?.id || null)
       setMobileChatOpen(Boolean(requested))
       setChatsLoading(false)
+      timer = setTimeout(refreshInbox, 10000)
     }
 
-    loadChats().catch(() => { if (!ignore) { setChats([]); setChatsLoading(false); setChatError('Could not open conversations. Please reload to try again.') } })
-    return () => { ignore = true }
+    loadChats().catch(() => {
+      if (!ignore) {
+        setChats([])
+        setChatsLoading(false)
+        setChatError('Could not open conversations. Please reload to try again.')
+      }
+    })
+    window.addEventListener(MESSAGES_UPDATED_EVENT, refreshInbox)
+    window.addEventListener('focus', refreshInbox)
+    document.addEventListener('visibilitychange', refreshInbox)
+    return () => {
+      ignore = true
+      clearTimeout(timer)
+      window.removeEventListener(MESSAGES_UPDATED_EVENT, refreshInbox)
+      window.removeEventListener('focus', refreshInbox)
+      document.removeEventListener('visibilitychange', refreshInbox)
+    }
   }, [chatId, requestedProductId, requestedSellerId])
 
   const activeChatId = selectedChat?.id
-  const isListingConversation = Boolean(selectedChat?.product)
   useEffect(() => {
     if (!activeChatId || isDevSessionActive() || !currentUser || !isUuid(activeChatId)) return
     let ignore = false
+    let busy = false
     let timer
+    const conversationIsVisible = () => document.visibilityState !== 'hidden'
+      && (!window.matchMedia('(max-width: 640px)').matches || mobileChatOpen)
     async function refresh() {
+      if (ignore || busy || !conversationIsVisible()) return
+      busy = true
+      clearTimeout(timer)
       try {
-        const [{ data, error }, { data: chatOffers, error: offerError }, reviewResult, chatStateResult] = await Promise.all([
-          supabase.from('messages').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: true }),
-          isListingConversation
-            ? supabase.from('offers').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: false }).limit(1)
-            : Promise.resolve({ data: [], error: null }),
+        const [data, offerResult, reviewResult, chatStateResult] = await Promise.all([
+          loadConversationMessages(supabase, activeChatId),
+          supabase.from('offers').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: false }).limit(1),
           supabase.from('reviews').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: true }),
           supabase.from('chats').select('sold_at').eq('id', activeChatId).single(),
         ])
-        if (error || offerError) throw error || offerError
+        if (offerResult.error || reviewResult.error || chatStateResult.error) throw offerResult.error || reviewResult.error || chatStateResult.error
         if (ignore) return
-        let nextMessages = data || []
-        const unreadIds = nextMessages
-          .filter(message => message.sender_id !== currentUser.id && !message.read_at)
-          .map(message => message.id)
+        let nextMessages = data
+        const unreadIds = conversationIsVisible()
+          ? nextMessages.filter(message => message.sender_id !== currentUser.id && !message.read_at).map(message => message.id)
+          : []
         if (unreadIds.length) {
           const readAt = new Date().toISOString()
-          const { error: readError } = await supabase
-            .from('messages')
-            .update({ read_at: readAt })
-            .in('id', unreadIds)
-            .is('read_at', null)
-          if (!readError) {
-            const unreadSet = new Set(unreadIds.map(String))
-            nextMessages = nextMessages.map(message => unreadSet.has(String(message.id)) ? { ...message, read_at: readAt } : message)
+          // Scope the acknowledgement to this conversation and the recipient.
+          for (let offset = 0; offset < unreadIds.length; offset += 100) {
+            const { error } = await supabase.from('messages').update({ read_at: readAt })
+              .eq('chat_id', activeChatId).neq('sender_id', currentUser.id)
+              .in('id', unreadIds.slice(offset, offset + 100)).is('read_at', null)
+            if (error) throw error
+          }
+          const unreadSet = new Set(unreadIds)
+          nextMessages = nextMessages.map(message => unreadSet.has(message.id) ? { ...message, read_at: readAt } : message)
+          if (!ignore) {
+            setChats(current => current.map(chat => chat.id === activeChatId ? { ...chat, unread: 0 } : chat))
+            notifyMessagesChanged()
           }
         }
+        if (ignore) return
         setMessages(nextMessages)
-        if (!reviewResult.error) setChatReviews(reviewResult.data || [])
-        if (!chatStateResult.error) setChats(current => current.map(chat => chat.id === activeChatId ? { ...chat, sold_at: chatStateResult.data?.sold_at || null } : chat))
-        setOffers(current => ({ ...current, [activeChatId]: chatOffers?.[0] || null }))
-        const missingPaths = nextMessages.map(message => message.attachment_path).filter(path => path && !attachmentUrls[path])
-        if (missingPaths.length) {
-          const signed = await Promise.all([...new Set(missingPaths)].map(async path => {
-            const { data: signedData } = await supabase.storage.from('chat-attachments').createSignedUrl(path, 3600)
-            return [path, signedData?.signedUrl]
-          }))
-          if (!ignore) setAttachmentUrls(current => ({ ...current, ...Object.fromEntries(signed.filter(([, url]) => url)) }))
-        }
+        setMessageError('')
+        setChatReviews(reviewResult.data || [])
+        setChats(current => current.map(chat => chat.id === activeChatId ? { ...chat, sold_at: chatStateResult.data?.sold_at || null } : chat))
+        setOffers(current => ({ ...current, [activeChatId]: offerResult.data?.[0] || null }))
+        const paths = [...new Set(nextMessages.map(message => message.attachment_path).filter(Boolean))]
+        const signed = await Promise.all(paths.map(async path => {
+          try { return [path, await attachmentCache.get(path)] } catch { return [path, null] }
+        }))
+        if (!ignore) setAttachmentUrls(Object.fromEntries(signed))
       } catch {
-        // A temporary refresh problem must not replace or block the chat UI.
+        if (!ignore) setMessageError('Messages could not refresh. Reconnecting…')
       } finally {
+        busy = false
         if (!ignore) timer = setTimeout(refresh, 4000)
       }
     }
-    // Never show the previous conversation while the next one loads.
+    // Do not display messages from the previous conversation while loading.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessages([])
     refresh()
-    return () => { ignore = true; clearTimeout(timer) }
-  }, [activeChatId, currentUser, isListingConversation, attachmentUrls])
+    window.addEventListener('focus', refresh)
+    window.addEventListener('resize', refresh)
+    window.addEventListener(MESSAGES_UPDATED_EVENT, refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      ignore = true
+      clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('resize', refresh)
+      window.removeEventListener(MESSAGES_UPDATED_EVENT, refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [activeChatId, currentUser, mobileChatOpen, attachmentCache])
 
   useEffect(() => {
     if (!messagesRef.current) return
     messagesRef.current.scrollTop = messagesRef.current.scrollHeight
-  }, [messages, selectedChat])
+  }, [messages.length, activeChatId])
 
   const handleSend = async () => {
     const content = newMessage.trim()
@@ -293,10 +322,13 @@ export default function Chat() {
         if (error) throw error
         message = data
         if (attachmentPath) {
-          const { data: signedData } = await supabase.storage.from('chat-attachments').createSignedUrl(attachmentPath, 3600)
-          if (signedData?.signedUrl) setAttachmentUrls(current => ({ ...current, [attachmentPath]: signedData.signedUrl }))
+          try {
+            const url = await attachmentCache.get(attachmentPath)
+            setAttachmentUrls(current => ({ ...current, [attachmentPath]: url }))
+          } catch { /* The next message refresh retries the attachment link. */ }
         }
       }
+      notifyMessagesChanged()
       if (activeChatRef.current === targetId) {
         setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message])
         setNewMessage('')
@@ -337,7 +369,7 @@ export default function Chat() {
   }
 
   const handleReview = async () => {
-    if (!selectedChat?.sold_at || !currentUser || reviewBusy) return
+    if (!selectedChat?.sold_at || !selectedChat.product || !currentUser || reviewBusy) return
     setReviewBusy(true)
     const payload = { chat_id: selectedChat.id, product_id: selectedChat.product.id, reviewer_id: currentUser.id, reviewed_user_id: selectedChat.otherUserId, rating: reviewRating, comment: reviewComment.trim() || null }
     const { data, error } = await supabase.from('reviews').insert(payload).select().single()
@@ -397,6 +429,7 @@ export default function Chat() {
 
       <main className="container page-section">
         {chatError && <p role="alert" className="form-error">{chatError}</p>}
+        {messageError && <p role="status">{messageError}</p>}
         <section className={`chat-layout ${mobileChatOpen ? 'is-chat-open' : ''}`}>
           <aside className="panel chat-list">
             <div className="panel-pad" style={{ borderBottom: '1px solid var(--line)' }}>
@@ -416,15 +449,17 @@ export default function Chat() {
                   }}
                 >
                   {chat.product
-                    ? <img src={chat.product.image} alt="" />
+                    ? <img src={chat.product.image || VEHICLE_PLACEHOLDER} alt="" />
                     : <span className="avatar chat-avatar">{chat.other_user?.[0]?.toUpperCase() || 'U'}</span>}
                   <span className="chat-item-copy">
                     <strong style={{ display: 'block' }}>{chat.other_user}</strong>
-                    <span className="section-subtitle chat-item-title">{chat.product.title}</span>
+                    <span className="section-subtitle chat-item-title">{chat.product?.title || (chat.product_id ? 'Listing unavailable' : 'Listing removed')}</span>
                     <span className="chat-item-message" style={{ fontWeight: chat.unread ? 850 : 500 }}>{chat.last_message}</span>
                   </span>
                   <span style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
-                    <small style={{ color: 'var(--muted)' }}>{chat.last_message_at}</small>
+                    <small className="chat-item-time" title={`${formatMessageDay(chat.last_message_at)} ${formatMessageTime(chat.last_message_at)}`}>
+                      {formatMessageDay(chat.last_message_at) === 'Today' ? formatMessageTime(chat.last_message_at) : formatMessageDay(chat.last_message_at)}
+                    </small>
                     {chat.unread > 0 && <span className="badge badge-accent">{chat.unread}</span>}
                   </span>
                 </button>
@@ -448,13 +483,13 @@ export default function Chat() {
                 <button className="icon-btn mobile-chat-back" type="button" onClick={() => setMobileChatOpen(false)} aria-label="Back to chats">
                   <FiArrowLeft />
                 </button>
-                <Link
+                {selectedChat.product && <Link
                   className="chat-product-image-link"
                   to={`/product/${selectedChat.product.id}`}
                   aria-label={`View ${selectedChat.product.title}`}
                 >
-                  <img src={selectedChat.product.image} alt={selectedChat.product.title} />
-                </Link>
+                  <img src={selectedChat.product.image || VEHICLE_PLACEHOLDER} alt={selectedChat.product.title} />
+                </Link>}
                 <div className="chat-product-copy">
                   <Link className="chat-profile-link" to={`/profile/${selectedChat.otherUserId}`}>
                     {selectedChat.other_user}
@@ -467,12 +502,12 @@ export default function Chat() {
                       </p>
                     </>
                   ) : (
-                    <p className="section-subtitle" style={{ marginTop: 2 }}>Private conversation</p>
+                    <p className="section-subtitle" style={{ marginTop: 2 }}>{selectedChat.product_id ? 'Listing unavailable. Your conversation is kept here.' : 'Listing removed. Your conversation is kept here.'}</p>
                   )}
                 </div>
                 <div className="chat-product-actions">
                   {selectedChat.product && <Link to={`/product/${selectedChat.product.id}`} className="btn btn-secondary chat-view-listing">View listing<FiArrowRight /></Link>}
-                  {isSeller && !selectedChat.sold_at && <button className="btn btn-ghost chat-mark-sold" type="button" onClick={handleMarkSold}><FiCheck />Mark as sold</button>}
+                  {isSeller && selectedChat.product && !selectedChat.sold_at && <button className="btn btn-ghost chat-mark-sold" type="button" onClick={handleMarkSold}><FiCheck />Mark as sold</button>}
                   {selectedChat.sold_at && <span className="sale-complete-label"><FiCheck />Sale completed</span>}
                   {selectedChat.product && !isSeller && (
                     <div className="offer-inline" aria-label="Make an offer">
@@ -502,6 +537,7 @@ export default function Chat() {
               )}
               {messages.map((message, index) => {
                 const isMine = message.sender_id === 'me' || message.sender_id === currentUser?.id
+                const attachmentUrl = message.attachment_url || attachmentUrls[message.attachment_path]
                 const showDay = index === 0 || messageDayKey(message.created_at) !== messageDayKey(messages[index - 1]?.created_at)
                 return (
                   <div className="message-entry" key={message.id}>
@@ -510,9 +546,10 @@ export default function Chat() {
                       <div className="bubble">
                         <span className="message-content">{message.content}</span>
                         {(message.attachment_path || message.attachment_url) && (
-                          message.attachment_type?.startsWith('image/')
-                            ? <a className="message-image" href={message.attachment_url || attachmentUrls[message.attachment_path]} target="_blank" rel="noreferrer"><img src={message.attachment_url || attachmentUrls[message.attachment_path]} alt={message.attachment_name || 'Shared image'} /></a>
-                            : <a className="message-file" href={message.attachment_url || attachmentUrls[message.attachment_path]} target="_blank" rel="noreferrer"><FiFile />{message.attachment_name || 'Document'}</a>
+                          !attachmentUrl ? <span className="message-file" role="status"><FiFile />Loading attachment…</span>
+                            : message.attachment_type?.startsWith('image/')
+                              ? <a className="message-image" href={attachmentUrl} target="_blank" rel="noreferrer"><img src={attachmentUrl} alt={message.attachment_name || 'Shared image'} /></a>
+                              : <a className="message-file" href={attachmentUrl} target="_blank" rel="noreferrer"><FiFile />{message.attachment_name || 'Document'}</a>
                         )}
                         <span className="message-meta">
                           <time dateTime={message.created_at}>{formatMessageTime(message.created_at)}</time>
@@ -557,7 +594,7 @@ export default function Chat() {
                   </div>
                 </div>
               )}
-              {selectedChat.sold_at && currentUser && (
+              {selectedChat.sold_at && currentUser && selectedChat.product && (
                 <div className="sale-review-card">
                   {chatReviews.some(review => review.reviewer_id === currentUser.id) ? (
                     <p><FiCheck /> Your review has been published.</p>
