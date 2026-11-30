@@ -62,7 +62,7 @@
 }
 
 .login-heading .brand img {
-  width: clamp(200px, 60vw, 240px);
+  width: clamp(220px, 65vw, 280px);
   height: auto;
   max-width: 100%;
 }

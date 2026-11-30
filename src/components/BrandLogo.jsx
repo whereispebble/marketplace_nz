@@ -1,7 +1,7 @@
 export default function BrandLogo({ className = '', decorative = false }) {
   return (
-    <span className={`outsee-logo ${className}`.trim()}>
-      <img src="/branding/outsee-logo.webp" width="728" height="154" alt={decorative ? '' : 'Outsee'} />
+    <span className={`brand-logo ${className}`.trim()}>
+      <img src="/branding/roadmarket-logo.webp?v=circle" width="1187" height="184" alt={decorative ? '' : 'RoadMarket'} />
     </span>
   )
 }

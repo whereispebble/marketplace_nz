@@ -1,1 +1,1 @@
-export const VEHICLE_PLACEHOLDER = '/branding/outsee-vehicle-placeholder.svg'
+export const VEHICLE_PLACEHOLDER = '/branding/roadmarket-vehicle-placeholder.webp?v=circle'

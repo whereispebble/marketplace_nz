@@ -42,6 +42,9 @@ test('database isolation, conversation integrity and atomic image updates', asyn
  insert into public.products(id,user_id,title,status,price,make,model,location,lat,lng,image,images,location_confirmed,location_source)
  values ('${P}','${B}','Test vehicle','available',15000,'Toyota','Hiace','Auckland',-36.85,174.76,'https://example.test/one.jpg','["https://example.test/one.jpg"]',true,'map');`)
  await db.exec(await readFile(new URL('../supabase/2026-09-18-product-engagement.sql', import.meta.url), 'utf8'))
+ const engagementUpdate = await readFile(new URL('../supabase/2026-12-01-product-engagement.sql', import.meta.url), 'utf8')
+ await db.exec(engagementUpdate)
+ await db.exec(engagementUpdate)
  async function asUser(id, fn) {
    await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${id}', false)`)
    try { return await fn() } finally { await db.exec('reset role') }
@@ -58,6 +61,24 @@ test('database isolation, conversation integrity and atomic image updates', asyn
      const metrics = (await db.query(`select * from public.get_product_engagement('${P}',true)`)).rows[0]
      assert.equal(metrics.view_count,1)
    })
+ })
+ await t.test('engagement counts use coordinates without legacy confirmation and hide private listings', async () => {
+   const draft = '20000000-0000-4000-8000-000000000002'
+   await db.exec(`update public.products set location_confirmed=false where id='${P}';
+     insert into public.products(id,user_id,title,status) values ('${draft}','${B}','Private draft','draft');`)
+   await asUser(A, async () => {
+     await db.query(`insert into public.favorites(user_id,product_id) values ('${A}','${P}')`)
+     const rows = (await db.query(`select * from public.get_product_engagement_batch(array['${P}','${draft}']::uuid[])`)).rows
+     assert.equal(rows.length,1)
+     assert.equal(rows[0].view_count,1)
+     assert.equal(rows[0].favorite_count,1)
+     await db.query(`select * from public.get_product_engagement('${P}',true)`)
+     assert.equal((await db.query(`select view_count from public.get_product_engagement('${P}',false)`)).rows[0].view_count,1)
+   })
+   await asUser(B, async () => {
+     assert.equal((await db.query(`select * from public.get_product_engagement_batch(array['${draft}']::uuid[])`)).rows.length,1)
+   })
+   await db.exec(`delete from public.favorites where product_id='${P}'`)
  })
  await t.test('public profiles exclude private contact fields', async () => {
    await db.exec('set role anon')
@@ -171,6 +192,26 @@ test('database isolation, conversation integrity and atomic image updates', asyn
    assert.equal((await db.query(`select product_id from public.chats where id='${chat.id}'`)).rows[0].product_id,null)
    assert.ok((await db.query(`select count(*) from public.messages where chat_id='${chat.id}'`)).rows[0].count>0)
    assert.equal((await db.query(`select count(*) from public.reviews where chat_id='${chat.id}' and product_id is not null`)).rows[0].count,0)
+ })
+ await t.test('both engagement functions count text favorite IDs and ignore legacy IDs', async () => {
+   await db.exec(`
+     drop policy favorites_insert_own on public.favorites;
+     drop policy favorites_update_own on public.favorites;
+     alter table public.favorites drop constraint favorites_product_id_fkey;
+     alter table public.favorites alter column product_id type text using product_id::text;
+     insert into public.products(id,user_id,title,status,price,make,model,location,lat,lng,image,images)
+     values ('${P}','${B}','Test vehicle','available',15000,'Toyota','Hiace','Auckland',-36.85,174.76,
+       'https://example.test/one.jpg','["https://example.test/one.jpg"]');
+     insert into public.favorites(user_id,product_id) values ('${A}','${P}'), ('${A}','legacy-id');
+   `)
+   await db.exec(engagementUpdate)
+   await db.exec(engagementUpdate)
+   await asUser(A, async () => {
+     const single = await db.query(`select * from public.get_product_engagement('${P}',true)`)
+     const batch = await db.query(`select * from public.get_product_engagement_batch(array['${P}']::uuid[])`)
+     assert.deepEqual(single.rows, [{ view_count: 1, favorite_count: 1 }])
+     assert.deepEqual(batch.rows, [{ product_id: P, view_count: 1, favorite_count: 1 }])
+   })
  })
  } finally { await db.close() }
 })

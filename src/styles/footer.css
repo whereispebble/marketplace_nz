@@ -20,9 +20,9 @@
 }
 
 .site-footer-brand img {
-  height: 28px;
-  width: auto;
-  max-width: 174px;
+  height: auto;
+  width: 190px;
+  max-width: 100%;
   object-fit: contain;
 }
 

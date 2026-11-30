@@ -2,8 +2,8 @@
  * Barra superior de navegacion.
  *
  * En escritorio muestra los enlaces de seccion y los accesos de cuenta; en
- * movil deja solo el logo, Buy y Sell centrados, y un boton que abre el menu
- * lateral con el resto. El prop compact la reduce en las paginas interiores.
+ * movil muestra el logo, Buy y Sell, mensajes y el acceso al menu lateral.
+ * El prop compact la reduce en las paginas interiores.
  */
 
 import { useEffect, useState } from 'react'
@@ -11,9 +11,10 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { FiFileText, FiHeart, FiHome, FiMail, FiMenu, FiPlus, FiShield, FiUser, FiX } from 'react-icons/fi'
 import { useSession } from '../services/session'
 import BrandLogo from './BrandLogo'
+import NotificationBadge from './NotificationBadge'
+import { useUnreadMessages } from '../hooks/useUnreadMessages'
 
-// mobileHidden: en movil solo se dejan Buy y Sell en la cabecera; el resto
-// sigue estando en el panel lateral.
+// mobileHidden: los enlaces de seccion adicionales se pasan al panel lateral.
 const NAV_LINKS = [
   { to: '/', label: 'Buy', end: true },
   { to: '/new-product', label: 'Sell' },
@@ -49,6 +50,7 @@ const MENU_SECTIONS = [
 export default function Navbar({ compact = false, title }) {
   const { pathname } = useLocation()
   const { user } = useSession()
+  const unreadCount = useUnreadMessages(user)
   const [hidden, setHidden] = useState(false)
   const [openPath, setOpenPath] = useState(null)
   const menuOpen = openPath === pathname
@@ -106,7 +108,7 @@ export default function Navbar({ compact = false, title }) {
   return (
     <>
       <nav className={`topbar ${compact && !title ? 'topbar-compact' : ''} ${hidden && !menuOpen ? 'topbar-hidden' : ''}`}>
-        <Link to="/" state={{ resetHome: true }} onClick={resetHome} className="brand" aria-label="Outsee home">
+        <Link to="/" state={{ resetHome: true }} onClick={resetHome} className="brand" aria-label="RoadMarket home">
           <BrandLogo />
         </Link>
 
@@ -127,19 +129,22 @@ export default function Navbar({ compact = false, title }) {
           </div>
         )}
 
-        <button
-          className="menu-toggle"
-          type="button"
-          aria-label="Open menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen(true)}
-        >
-          <FiMenu />
-        </button>
+        <div className="mobile-nav-actions">
+          <NavIcon to="/chats" label="Messages" icon={<FiMail />} unreadCount={unreadCount} />
+          <button
+            className="menu-toggle"
+            type="button"
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <FiMenu />
+          </button>
+        </div>
 
         <div className="nav-actions" aria-label="Main navigation">
           <NavIcon to="/favorites" label="Favorites" icon={<FiHeart />} />
-          <NavIcon to="/chats" label="Messages" icon={<FiMail />} />
+          <NavIcon to="/chats" label="Messages" icon={<FiMail />} unreadCount={unreadCount} />
           <Link to="/profile" className="btn btn-primary nav-profile-btn">
             <FiUser />
             <span className="sell-label-desktop">Profile</span>
@@ -172,10 +177,12 @@ export default function Navbar({ compact = false, title }) {
                       key={`${section.title}-${link.to}`}
                       to={link.to}
                       end={link.end}
+                      aria-label={link.to === '/chats' && unreadCount ? `Messages, ${unreadCount} unread messages` : undefined}
                       className={({ isActive }) => `mobile-menu-link ${isActive ? 'is-active' : ''}`}
                     >
                       {link.icon}
                       {link.label}
+                      {link.to === '/chats' && <NotificationBadge count={unreadCount} inline />}
                     </NavLink>
                   ))}
                 </nav>
@@ -195,11 +202,12 @@ export default function Navbar({ compact = false, title }) {
   )
 }
 
-function NavIcon({ to, label, icon, className = '' }) {
+function NavIcon({ to, label, icon, className = '', unreadCount = 0 }) {
   return (
-    <Link to={to} className={`nav-icon ${className}`.trim()} title={label} aria-label={label}>
+    <Link to={to} className={`nav-icon ${className}`.trim()} title={label} aria-label={unreadCount ? `${label}, ${unreadCount} unread messages` : label}>
       {icon}
       <span className="nav-label">{label}</span>
+      <NotificationBadge count={unreadCount} />
     </Link>
   )
 }

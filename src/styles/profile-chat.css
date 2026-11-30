@@ -78,10 +78,20 @@
 }
 
 .chat-item-message {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   color: var(--muted);
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.chat-item-time {
+  max-width: 66px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  text-align: right;
 }
 
 .chat-item.is-active {

@@ -10,13 +10,11 @@
   }
 
   .brand img {
-    height: 28px;
-    max-width: 154px;
+    width: 180px;
   }
 
   .topbar .brand img {
-    height: 22px;
-    max-width: 134px;
+    width: 160px;
   }
 
   .icon-btn,
@@ -198,14 +196,14 @@
   }
 
   .topbar {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 8px;
     min-height: 54px;
     padding: 7px 10px;
   }
 
   .topbar .brand img {
-    width: clamp(84px, 25vw, 114px);
+    width: clamp(128px, 36vw, 164px);
     height: auto;
     max-width: 100%;
   }
@@ -234,6 +232,13 @@
 
   .menu-toggle {
     display: inline-flex;
+  }
+
+  .mobile-nav-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   .hero-search {
