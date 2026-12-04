@@ -2,7 +2,7 @@
  * Barra superior de navegacion.
  *
  * En escritorio muestra los enlaces de seccion y los accesos de cuenta; en
- * movil muestra el logo, Buy y Sell, mensajes y el acceso al menu lateral.
+ * movil muestra el logo, Buy y Sell y el acceso al menu lateral.
  * El prop compact la reduce en las paginas interiores.
  */
 
@@ -129,18 +129,15 @@ export default function Navbar({ compact = false, title }) {
           </div>
         )}
 
-        <div className="mobile-nav-actions">
-          <NavIcon to="/chats" label="Messages" icon={<FiMail />} unreadCount={unreadCount} />
-          <button
-            className="menu-toggle"
-            type="button"
-            aria-label="Open menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          >
-            <FiMenu />
-          </button>
-        </div>
+        <button
+          className="menu-toggle"
+          type="button"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          <FiMenu />
+        </button>
 
         <div className="nav-actions" aria-label="Main navigation">
           <NavIcon to="/favorites" label="Favorites" icon={<FiHeart />} />

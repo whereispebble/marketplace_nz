@@ -55,7 +55,7 @@
 }
 
 .topbar .brand img {
-  width: 180px;
+  width: clamp(120px, 13vw, 148px);
 }
 
 .nav-actions {
@@ -65,10 +65,6 @@
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
-}
-
-.mobile-nav-actions {
-  display: none;
 }
 
 .nav-icon {
