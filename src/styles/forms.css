@@ -122,12 +122,79 @@
   outline-offset: 3px;
 }
 
-@media (max-height: 740px) {
+@media (max-width: 640px), (max-height: 740px) {
   .login-photo-shell .login-trust { display: none; }
 }
 
-@media (max-width: 480px) {
-  .login-photo-shell .auth-card { padding: 24px 20px; }
+@media (max-width: 640px) {
+  .login-photo-shell .form-shell {
+    padding: 16px;
+  }
+
+  .login-photo-shell .auth-card {
+    padding: 20px 18px;
+  }
+
+  .login-heading {
+    margin-bottom: 16px;
+  }
+
+  .login-heading .brand img {
+    width: clamp(174px, 52vw, 212px);
+  }
+
+  .login-heading .section-title {
+    margin-top: 10px;
+  }
+
+  .login-heading .section-subtitle {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .login-photo-shell .social-auth-grid {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .login-photo-shell .social-auth-btn {
+    min-height: 44px;
+  }
+
+  .login-photo-shell .auth-divider {
+    margin-bottom: 12px;
+  }
+
+  .login-photo-shell .form-grid {
+    gap: 12px;
+  }
+
+  .login-account-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 14px;
+    margin-top: 16px;
+    font-size: 0.85rem;
+  }
+
+  .login-account-links p {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 620px) {
+  .login-photo-shell .form-shell {
+    padding-block: 12px;
+  }
+
+  .login-photo-shell .auth-card {
+    padding-block: 16px;
+  }
+
+  .login-heading .section-subtitle {
+    display: none;
+  }
 }
 
 .social-auth-btn {
