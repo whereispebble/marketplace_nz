@@ -17,6 +17,7 @@ import { FAVORITES_UPDATED_EVENT, isFavorite, toggleFavorite } from '../services
 import { listingBadge, listingStatusBadge } from '../constants/listingStatus'
 import { VEHICLE_PLACEHOLDER } from '../constants/branding'
 import ProductEngagement from './ProductEngagement'
+import ProductPrice from './ProductPrice'
 
 // owned: es un anuncio propio, asi que en vez de guardarlo se gestiona.
 export default function ProductCard({ product, initiallyLiked = false, owned = false, preview = false, onStatusChange, onDelete }) {
@@ -197,7 +198,7 @@ export default function ProductCard({ product, initiallyLiked = false, owned = f
 
         <div className="product-info">
           <p className="product-title">{product.title}</p>
-          <p className="product-price">NZ${Number(product.price || 0).toLocaleString('en-NZ')}</p>
+          <p className="product-price"><ProductPrice product={product} /></p>
           <div className="spec-row">
             {product.mileage ? <span>{Number(product.mileage).toLocaleString('en-NZ')} km</span> : null}
             {product.sleeps ? <span><FiUsers size={13} /> Sleeps {product.sleeps}</span> : null}

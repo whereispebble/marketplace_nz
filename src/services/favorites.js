@@ -50,6 +50,7 @@ function productSnapshot(product) {
     model: product.model,
     vehicleType: product.vehicleType,
     price: product.price,
+    original_price: product.original_price,
     mileage: product.mileage,
     sleeps: product.sleeps,
     wofExpiry: product.wofExpiry,

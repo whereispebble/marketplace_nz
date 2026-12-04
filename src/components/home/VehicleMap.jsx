@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { distanceKm } from '../../services/vehicleFilters'
 import { hasNzCoordinates, NZ_BOUNDS, NZ_CENTER } from '../../services/mapViewport'
 import { loadMapModules } from '../../services/mapLoader'
+import { formatProductPrice, getDiscountedFromPrice } from '../../services/productPrice'
 import { VEHICLE_PLACEHOLDER } from '../../constants/branding'
 
 import 'leaflet/dist/leaflet.css'
@@ -129,7 +130,8 @@ export default function VehicleMap({ vehicles, focusPoint }) {
       }).addTo(layer)
 
       const image = vehicle.image || VEHICLE_PLACEHOLDER
-      const price = Number(vehicle.price || 0).toLocaleString('en-NZ')
+      const discountedFrom = getDiscountedFromPrice(vehicle)
+      const originalPrice = discountedFrom == null ? '' : `<s class="product-price-original"><span class="sr-only">Original price: </span>${escapeHtml(formatProductPrice(discountedFrom))}</s>`
       const meta = [vehicle.location || 'New Zealand', vehicle.model].filter(Boolean).join(' · ')
 
       marker.bindPopup(`
@@ -137,7 +139,7 @@ export default function VehicleMap({ vehicles, focusPoint }) {
           <img class="map-popup-image" src="${escapeHtml(image)}" alt="" />
           <div class="map-popup-body">
             <strong>${escapeHtml(vehicle.title)}</strong>
-            <p class="map-popup-price">NZ$${price}</p>
+            <p class="map-popup-price"><span class="product-price-amounts"><span>${escapeHtml(formatProductPrice(vehicle.price))}</span>${originalPrice}</span></p>
             <p class="map-popup-meta">${escapeHtml(meta)}</p>
             <a href="/product/${encodeURIComponent(vehicle.id)}">View listing</a>
           </div>

@@ -211,6 +211,22 @@
   overflow-wrap: anywhere;
 }
 
+.product-price-amounts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  max-width: 100%;
+}
+
+.product-price-original {
+  color: var(--muted);
+  font-size: clamp(0.65rem, 0.72em, 0.9rem);
+  font-weight: 600;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
 .spec-row {
   display: flex;
   flex-wrap: wrap;
