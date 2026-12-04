@@ -7,16 +7,18 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FaFacebookF, FaGoogle } from 'react-icons/fa'
 import { FiArrowRight, FiEye, FiEyeOff, FiLock, FiMail } from 'react-icons/fi'
-import { getAuthErrorMessage, getAuthRedirectUrl, supabase } from '../services/supabase'
+import { getAuthErrorMessage, supabase } from '../services/supabase'
+import { getAuthRedirectUrl, hasAuthLinkError } from '../services/authRedirects'
 import { useSession } from '../services/session'
 import Footer from '../components/Footer'
 import BrandLogo from '../components/BrandLogo'
 
 export default function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, loading: sessionLoading } = useSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -69,7 +71,7 @@ export default function Login() {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: getAuthRedirectUrl() },
+        options: { redirectTo: getAuthRedirectUrl('/login') },
       })
       if (error) {
         setError(getAuthErrorMessage(error))
@@ -93,7 +95,9 @@ export default function Login() {
           <p className="section-subtitle">Buy and sell cars &amp; campers in New Zealand.</p>
         </div>
 
-        {error && <div className="alert">{error}</div>}
+        {(error || hasAuthLinkError(location)) && (
+          <div className="alert" role="alert">{error || 'This sign-in link is invalid or expired. Try signing in again.'}</div>
+        )}
 
         <div className="social-auth-grid">
           <button className="social-auth-btn social-auth-google" type="button" disabled={loading} onClick={() => handleOAuthLogin('google')}>

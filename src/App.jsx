@@ -8,12 +8,13 @@
  */
 
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Routes, Route, useLocation, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation, useNavigate, Link } from 'react-router-dom'
 import RequireAuth from './components/RequireAuth'
 import DevToolbar from './components/DevToolbar'
 import LoadingScreen from './components/LoadingScreen'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import { supabase } from './services/supabase'
 const PasswordRecovery = lazy(() => import('./pages/PasswordRecovery'))
 const Register = lazy(() => import('./pages/Register'))
 const ProductDetail = lazy(() => import('./pages/ProductDetail'))
@@ -28,6 +29,7 @@ function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <PasswordRecoveryRedirect />
       <Suspense fallback={<LoadingScreen fullPage label="Loading page" />}>
       <Routes>
         {/* Portada publica: se puede explorar y abrir anuncios sin cuenta. */}
@@ -36,8 +38,8 @@ function App() {
         {/* Publicas: cualquiera puede verlas, con o sin cuenta. */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<PasswordRecovery />} />
-        <Route path="/reset-password" element={<PasswordRecovery reset />} />
+        <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
+        <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
         <Route path="/product/:id" element={<ProductDetail />} />
         <Route path="/how-it-works" element={<HowItWorks />} />
         <Route path="/privacy" element={<Legal document="privacy" />} />
@@ -61,6 +63,21 @@ function App() {
       <DevToolbar />
     </BrowserRouter>
   )
+}
+
+function PasswordRecoveryRedirect() {
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange(event => {
+      if (event === 'PASSWORD_RECOVERY' && window.location.pathname !== '/reset-password') {
+        navigate('/reset-password', { replace: true })
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [navigate])
+
+  return null
 }
 
 /**

@@ -13,7 +13,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FaFacebookF, FaGoogle } from 'react-icons/fa'
 import { FiArrowRight, FiCheckCircle, FiEye, FiEyeOff } from 'react-icons/fi'
-import { getAuthErrorMessage, getAuthRedirectUrl, supabase } from '../services/supabase'
+import { getAuthErrorMessage, supabase } from '../services/supabase'
+import { getAuthRedirectUrl } from '../services/authRedirects'
 import { useSession } from '../services/session'
 import BrandLogo from '../components/BrandLogo'
 
@@ -82,7 +83,7 @@ export default function Register() {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: getAuthRedirectUrl() },
+        options: { redirectTo: getAuthRedirectUrl('/login') },
       })
       if (error) {
         setError(getAuthErrorMessage(error))
@@ -101,7 +102,9 @@ export default function Register() {
    * lo copia al perfil. Esta pagina ya no inserta en profiles: hacerlo desde el
    * navegador dejaba cuentas sin perfil cuando la segunda llamada fallaba.
    */
-  const handleRegister = async () => {
+  const handleRegister = async event => {
+    event.preventDefault()
+    if (loading) return
     const validationError = validatePassword(form)
     if (validationError) { setError(validationError); return }
 
@@ -116,9 +119,9 @@ export default function Register() {
       }
 
       const { data, error } = await supabase.auth.signUp({
-        email: form.email,
+        email: form.email.trim(),
         password: form.password,
-        options: { data: { username } },
+        options: { data: { username }, emailRedirectTo: getAuthRedirectUrl('/login') },
       })
       if (error) { setError(getAuthErrorMessage(error)); setLoading(false); return }
 
@@ -175,7 +178,7 @@ export default function Register() {
 
         <div className="auth-divider"><span>or create with email</span></div>
 
-        <div className="form-grid">
+        <form className="form-grid" onSubmit={handleRegister}>
           {[
             { name: 'username', label: 'Username', type: 'text', placeholder: 'yourname' },
             { name: 'email', label: 'Email', type: 'email', placeholder: 'you@email.com' },
@@ -190,9 +193,11 @@ export default function Register() {
                     className="field"
                     name={field.name}
                     type={visiblePasswords[field.name] ? 'text' : 'password'}
+                    autoComplete="new-password"
                     placeholder={field.placeholder}
                     value={form[field.name]}
                     onChange={handleChange}
+                    required
                   />
                   <button
                     className="password-toggle"
@@ -208,19 +213,21 @@ export default function Register() {
                   className="field"
                   name={field.name}
                   type={field.type}
+                  autoComplete={field.name}
                   placeholder={field.placeholder}
                   value={form[field.name]}
                   onChange={handleChange}
+                  required
                 />
               )}
             </label>
           ))}
 
-          <button className="btn btn-primary btn-full" type="button" disabled={loading} onClick={handleRegister}>
+          <button className="btn btn-primary btn-full" type="submit" disabled={loading}>
             {loading ? 'Creating account...' : 'Create account'}
             {loading ? null : <FiArrowRight />}
           </button>
-        </div>
+        </form>
 
         <p className="section-subtitle" style={{ textAlign: 'center' }}>
           Already registered? <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 700, textDecoration: 'none' }}>Sign in</Link>
