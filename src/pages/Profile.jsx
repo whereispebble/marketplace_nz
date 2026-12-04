@@ -791,8 +791,8 @@ export default function Profile() {
             </div>}
           </div>
 
-          <div className="stats-grid">
-            <div className="stat-box"><strong><FiStar /> {profile.rating || '-'}</strong><span>Rating</span></div>
+          <div className="stats-grid profile-stats">
+            <div className="stat-box"><strong><FiStar aria-hidden="true" /> {profile.rating || '-'}</strong><span>Rating</span></div>
             <div className="stat-box"><strong>{salesCount}</strong><span>Sales</span></div>
             <div className="stat-box"><strong>{profile.joined || '-'}</strong><span>Joined</span></div>
           </div>

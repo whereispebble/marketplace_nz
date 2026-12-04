@@ -51,9 +51,7 @@ export default function Favorites() {
         <div className="section-header favorites-header">
           <div>
             <h1 className="page-title">Saved vehicles</h1>
-            <p className="section-subtitle">
-              {favorites.length} {favorites.length === 1 ? 'vehicle' : 'vehicles'} saved for comparing WOF, mileage, sleeps and price.
-            </p>
+            <p className="section-subtitle">The rides you’ve got your eye on.</p>
           </div>
           <span className="badge badge-accent"><FiHeart />{favorites.length}</span>
         </div>

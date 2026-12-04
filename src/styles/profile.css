@@ -230,6 +230,25 @@
   flex-wrap: wrap;
 }
 
+@media (max-width: 640px) {
+  .stats-grid.profile-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .profile-stats .stat-box {
+    padding: 8px 4px;
+    border-radius: 12px;
+  }
+
+  .profile-stats .stat-box strong {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+}
+
 .profile-settings-btn {
   width: 48px;
   padding-inline: 0;
