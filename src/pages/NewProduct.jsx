@@ -19,6 +19,7 @@ import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import LoadingScreen from '../components/LoadingScreen'
 import ProductCard from '../components/ProductCard'
+import ProductPrice from '../components/ProductPrice'
 import LocationField from '../components/LocationField'
 import { NZ_VEHICLE_CATALOG, VEHICLE_TYPES } from '../data/nzVehicleCatalog'
 import { findDevListing, saveDevListing } from '../services/devData'
@@ -26,6 +27,7 @@ import { DEV_USER, isDevSessionActive } from '../services/devAuth'
 import { hasCoordinates } from '../services/validation'
 import { isNewZealandCoordinate } from '../services/geocoding'
 import { assertPublicationSchema, getPublicationErrorMessage } from '../services/publicationSchema'
+import { formatProductPrice, getOriginalListingPrice } from '../services/productPrice'
 // Misma foto que el hero de la home, asi que ya viene de cache al navegar
 import sellBackground from '../assets/nz-coastal-hills-background.jpg'
 
@@ -73,10 +75,6 @@ function fieldErrorClass(errors, field) {
   return errors[field] ? 'field field-error' : 'field'
 }
 
-function formatPrice(value) {
-  return `NZ$${Number(value || 0).toLocaleString('en-NZ')}`
-}
-
 export default function NewProduct() {
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -121,6 +119,7 @@ export default function NewProduct() {
     listingStatus: 'available',
   })
   const [images, setImages] = useState([])
+  const [originalPrice, setOriginalPrice] = useState(null)
   const [loading, setLoading] = useState(false)
   const [loadingListing, setLoadingListing] = useState(Boolean(editingId))
   const [loadedListingId, setLoadedListingId] = useState(null)
@@ -171,6 +170,7 @@ export default function NewProduct() {
       if (error || !data) { setGeneralError('This listing could not be loaded.'); setLoadingListing(false); return }
       if (data.user_id !== supabaseUser.id) { navigate(`/product/${editingId}`); return }
 
+      setOriginalPrice(getOriginalListingPrice(data))
       setForm(current => ({
         ...current,
         title: data.title || '',
@@ -230,6 +230,7 @@ export default function NewProduct() {
     model: form.model || 'Model pending',
     description: form.description || 'The seller has not added a description yet.',
     price: Number(form.price || 0),
+    original_price: canEdit ? originalPrice : null,
     vehicleType: form.vehicleType,
     condition: form.condition || 'Used',
     transmission: form.transmission,
@@ -261,7 +262,7 @@ export default function NewProduct() {
     status: form.listingStatus,
     image: images[0]?.preview,
     images: images.map(image => image.preview),
-  }), [form, images, selectedCity])
+  }), [canEdit, form, images, originalPrice, selectedCity])
 
   const setFieldValue = (name, value) => {
     setForm(current => ({ ...current, [name]: value }))
@@ -545,7 +546,13 @@ export default function NewProduct() {
     }
 
     if (isDevListing) {
-      saveDevListing(listing.id, { ...payload, user_id: DEV_USER.id, image: finalUrls[0] || null, images: finalUrls })
+      saveDevListing(listing.id, {
+        ...payload,
+        original_price: (canEdit ? originalPrice : null) ?? getOriginalListingPrice(payload),
+        user_id: DEV_USER.id,
+        image: finalUrls[0] || null,
+        images: finalUrls,
+      })
       setLoading(false)
       navigate(`/product/${listing.id}`)
       return
@@ -638,7 +645,7 @@ export default function NewProduct() {
             <div>
               <span className="edit-listing-label">Live preview</span>
               <strong>{form.title || 'Untitled listing'}</strong>
-              <span>{formatPrice(form.price)} · {LISTING_STATUS_NAMES[form.listingStatus] || 'Active'} · {images.length} photo{images.length === 1 ? '' : 's'}</span>
+              <span>{formatProductPrice(form.price)} · {LISTING_STATUS_NAMES[form.listingStatus] || 'Active'} · {images.length} photo{images.length === 1 ? '' : 's'}</span>
             </div>
           </div>
         )}
@@ -1008,7 +1015,7 @@ export default function NewProduct() {
                 )}
                 <div className="preview-summary-row">
                   <span>Price</span>
-                  <strong>{formatPrice(form.price)}</strong>
+                  <strong><ProductPrice product={previewProduct} /></strong>
                 </div>
                 <div className="preview-summary-row">
                   <span>Location</span>

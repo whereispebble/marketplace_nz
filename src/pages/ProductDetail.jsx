@@ -22,6 +22,7 @@ import { useSession } from '../services/session'
 import { isDevSessionActive } from '../services/devAuth'
 import { isUuid } from '../services/validation'
 import ProductEngagement from '../components/ProductEngagement'
+import ProductPrice from '../components/ProductPrice'
 
 export default function ProductDetail() {
   const { id } = useParams()
@@ -328,7 +329,7 @@ export default function ProductDetail() {
               )}
               <h1 className="page-title">{product.title}</h1>
               <p className="product-price" style={{ fontSize: '2.4rem', marginTop: 16 }}>
-                NZ${Number(product.price || 0).toLocaleString('en-NZ')}
+                <ProductPrice product={product} />
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, margin: '16px 0 22px' }}>
                 <span className="muted-row"><FiMapPin />{product.location || 'Location pending'}</span>
@@ -402,7 +403,7 @@ export default function ProductDetail() {
                       <span className="related-listing-copy">
                         <strong>{item.title}</strong>
                         <span>{vehicleTypeName(item.vehicleType)}{item.model ? ` · ${item.model}` : ''}</span>
-                        <b>NZ${Number(item.price || 0).toLocaleString('en-NZ')}</b>
+                        <b><ProductPrice product={item} /></b>
                       </span>
                     </Link>
                   ))}

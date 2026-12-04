@@ -180,8 +180,8 @@
   gap: 3px;
 }
 
-.related-listing-copy strong,
-.related-listing-copy span {
+.related-listing-copy > strong,
+.related-listing-copy > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -191,7 +191,7 @@
   font-size: 0.88rem;
 }
 
-.related-listing-copy span {
+.related-listing-copy > span {
   color: var(--muted);
   font-size: 0.72rem;
 }

@@ -55,7 +55,10 @@ export async function loadMockVehicles() {
   if (!import.meta.env.DEV || !isMockDataEnabled()) return []
 
   const { MOCK_VEHICLES } = await import('../data/mockVehicles')
-  const vehicles = applyDevListingOverrides(MOCK_VEHICLES)
+  const vehicles = applyDevListingOverrides(MOCK_VEHICLES.map(vehicle => ({
+    ...vehicle,
+    original_price: vehicle.price,
+  })))
   const known = new Set(vehicles.map(vehicle => String(vehicle.id)))
   return [...vehicles, ...Object.entries(readDevListingOverrides()).filter(([id, value]) => !known.has(id) && !value.deleted).map(([id, value]) => ({ ...value, id }))]
 }

@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { getDiscountedFromPrice } from '../src/services/productPrice.js'
 
 const A = '10000000-0000-4000-8000-000000000001'
 const B = '10000000-0000-4000-8000-000000000002'
@@ -211,6 +212,40 @@ test('database isolation, conversation integrity and atomic image updates', asyn
      const batch = await db.query(`select * from public.get_product_engagement_batch(array['${P}']::uuid[])`)
      assert.deepEqual(single.rows, [{ view_count: 1, favorite_count: 1 }])
      assert.deepEqual(batch.rows, [{ product_id: P, view_count: 1, favorite_count: 1 }])
+   })
+ })
+
+ await t.test('the first public price survives further edits and discounts only show below it', async () => {
+   const migration = await readFile(new URL('../supabase/2026-12-04-product-original-price.sql', import.meta.url), 'utf8')
+   await db.exec(migration)
+   await db.exec(migration)
+
+   await asUser(B, async () => {
+     // The migration also captures the last known price of a pre-existing listing.
+     const legacy = (await db.query(`update public.products set price=14000 where id='${P}' returning price,original_price`)).rows[0]
+     assert.equal(getDiscountedFromPrice(legacy), 15000)
+
+     const draft = (await db.query(`insert into public.products(user_id,title,status,price,original_price)
+       values ('${B}','Price test','draft',20000,99000) returning id,original_price`)).rows[0]
+     assert.equal(draft.original_price, null)
+     await db.query('update public.products set price=18500 where id=$1', [draft.id])
+
+     const live = (await db.query(`update public.products set status='available', price=18000,
+       make='Toyota', model='Hiace', location='Auckland', lat=-36.85, lng=174.76,
+       image='https://example.test/one.jpg', images='["https://example.test/one.jpg"]'
+       where id=$1 returning price,original_price`, [draft.id])).rows[0]
+     assert.equal(Number(live.original_price), 18000)
+     assert.equal(getDiscountedFromPrice(live), null)
+
+     for (const price of [16000, 15000, 18000, 19000]) {
+       const updated = (await db.query('update public.products set price=$1, original_price=99000 where id=$2 returning price,original_price', [price, draft.id])).rows[0]
+       assert.equal(Number(updated.original_price), 18000)
+       assert.equal(getDiscountedFromPrice(updated), price < 18000 ? 18000 : null)
+     }
+
+     await db.query("update public.products set status='paused', price=17000 where id=$1", [draft.id])
+     const republished = (await db.query("update public.products set status='available' where id=$1 returning price,original_price", [draft.id])).rows[0]
+     assert.equal(getDiscountedFromPrice(republished), 18000)
    })
  })
  } finally { await db.close() }
