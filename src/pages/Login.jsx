@@ -152,6 +152,7 @@ export default function Login() {
 
         <div className="login-account-links">
           <Link to="/forgot-password">Forgot your password?</Link>
+          <Link to="/help#contact">Contact support</Link>
           <p>New here? <Link to="/register">Create an account</Link></p>
         </div>
       </section>

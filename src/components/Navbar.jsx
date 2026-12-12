@@ -13,6 +13,7 @@ import { useSession } from '../services/session'
 import BrandLogo from './BrandLogo'
 import NotificationBadge from './NotificationBadge'
 import { useUnreadMessages } from '../hooks/useUnreadMessages'
+import { useModerationAlerts } from '../hooks/useModerationAlerts'
 
 // mobileHidden: los enlaces de seccion adicionales se pasan al panel lateral.
 const NAV_LINKS = [
@@ -28,6 +29,7 @@ const MENU_SECTIONS = [
       { to: '/', label: 'Buy', icon: <FiHome />, end: true },
       { to: '/new-product', label: 'Sell', icon: <FiPlus /> },
       { to: '/how-it-works', label: 'How it works', icon: <FiFileText /> },
+      { to: '/help', label: 'Help centre', icon: <FiShield /> },
     ],
   },
   {
@@ -51,6 +53,8 @@ export default function Navbar({ compact = false, title }) {
   const { pathname } = useLocation()
   const { user } = useSession()
   const unreadCount = useUnreadMessages(user)
+  const newCases = useModerationAlerts(user)
+  const moderationLabel = newCases ? `Moderation, ${newCases} new cases` : 'Moderation'
   const [hidden, setHidden] = useState(false)
   const [openPath, setOpenPath] = useState(null)
   const menuOpen = openPath === pathname
@@ -142,6 +146,9 @@ export default function Navbar({ compact = false, title }) {
         <div className="nav-actions" aria-label="Main navigation">
           <NavIcon to="/favorites" label="Favorites" icon={<FiHeart />} />
           <NavIcon to="/chats" label="Messages" icon={<FiMail />} unreadCount={unreadCount} />
+          {newCases != null && (
+            <NavIcon to="/moderation" label="Moderation" accessibleLabel={moderationLabel} icon={<FiShield />} unreadCount={newCases} />
+          )}
           <Link to="/profile" className="btn btn-primary nav-profile-btn">
             <FiUser />
             <span className="sell-label-desktop">Profile</span>
@@ -184,6 +191,13 @@ export default function Navbar({ compact = false, title }) {
                   ))}
                 </nav>
               ))}
+              {newCases != null && (
+                <nav className="mobile-menu-section" aria-label="Staff">
+                  <NavLink to="/moderation" className="mobile-menu-link" aria-label={moderationLabel}>
+                    <FiShield /> Moderation <NotificationBadge count={newCases} inline />
+                  </NavLink>
+                </nav>
+              )}
             </div>
 
             <footer className="mobile-menu-foot">
@@ -199,9 +213,9 @@ export default function Navbar({ compact = false, title }) {
   )
 }
 
-function NavIcon({ to, label, icon, className = '', unreadCount = 0 }) {
+function NavIcon({ to, label, accessibleLabel, icon, className = '', unreadCount = 0 }) {
   return (
-    <Link to={to} className={`nav-icon ${className}`.trim()} title={label} aria-label={unreadCount ? `${label}, ${unreadCount} unread messages` : label}>
+    <Link to={to} className={`nav-icon ${className}`.trim()} title={label} aria-label={accessibleLabel || (unreadCount ? `${label}, ${unreadCount} unread messages` : label)}>
       {icon}
       <span className="nav-label">{label}</span>
       <NotificationBadge count={unreadCount} />

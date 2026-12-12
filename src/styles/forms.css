@@ -88,6 +88,10 @@
   margin: 20px 0;
 }
 
+.login-trust .stat-box > svg {
+  margin-inline: auto;
+}
+
 .login-account-links {
   display: grid;
   justify-items: center;

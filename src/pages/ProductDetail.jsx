@@ -23,6 +23,7 @@ import { isDevSessionActive } from '../services/devAuth'
 import { isUuid } from '../services/validation'
 import ProductEngagement from '../components/ProductEngagement'
 import ProductPrice from '../components/ProductPrice'
+import ReportButton from '../components/ReportButton'
 
 export default function ProductDetail() {
   const { id } = useParams()
@@ -371,6 +372,7 @@ export default function ProductDetail() {
                 <FiHeart fill={liked ? 'currentColor' : 'none'} />
                 {liked ? 'Saved' : 'Save vehicle'}
               </button>}
+              {!isOwner && <ReportButton key={product.id} targetType="listing" targetId={product.id} />}
             </section>
 
             <section className="panel panel-pad">

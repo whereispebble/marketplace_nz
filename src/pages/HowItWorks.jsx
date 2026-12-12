@@ -1,9 +1,6 @@
-import { supabase } from '../services/supabase'
-import { getCurrentUser } from '../services/session'
 /**
  * Pagina "Como funciona".
- * Contenido estatico: pasos para comprar y vender, preguntas frecuentes y un
- * formulario de contacto.
+ * Pasos para comprar y vender, preguntas frecuentes y acceso al soporte.
  */
 
 import { useState } from 'react'
@@ -78,42 +75,6 @@ const FAQS = [
 
 export default function HowItWorks() {
   const [openFaq, setOpenFaq] = useState(null)
-  const [form, setForm] = useState({ name: '', email: '', topic: 'general', message: '' })
-  const [sent, setSent] = useState(false)
-  const [error, setError] = useState('')
-
-  const handleChange = event => {
-    const { name, value } = event.target
-    setForm(current => ({ ...current, [name]: value }))
-  }
-
-  const handleSubmit = async event => {
-    event.preventDefault()
-
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
-      setError('Please fill in your name, email and message.')
-      return
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      setError('That email address does not look right.')
-      return
-    }
-
-    try {
-      const user = await getCurrentUser()
-      if (!user) { setError('Please sign in before sending a support request.'); return }
-      if (user.isDevUser) { setError('Test mode: support requests are not sent.'); return }
-      const { error } = await supabase.from('support_requests').insert({
-        user_id: user.id, name: form.name.trim(), email: form.email.trim(), topic: form.topic, message: form.message.trim(),
-      })
-      if (error) throw error
-    } catch { setError('Your request could not be sent. Please try again.'); return }
-
-    setError('')
-    setSent(true)
-    setForm({ name: '', email: '', topic: 'general', message: '' })
-  }
 
   return (
     <div className="app-shell photo-shell how-shell">
@@ -187,59 +148,10 @@ export default function HowItWorks() {
         </section>
 
         <section className="how-section" id="contact">
-          <h2 className="section-title">Send us a request</h2>
-          <p className="section-subtitle">
-            Something broken, a feature you need, or a listing that looks wrong? Tell us and we will get back to you by email.
-          </p>
-
-          {sent ? (
-            <div className="panel panel-pad request-sent">
-              <FiCheck />
-              <div>
-                <strong>Request received</strong>
-                <p>Thanks for writing. We will reply to the email address you gave us.</p>
-              </div>
-              <button className="btn how-action" type="button" onClick={() => setSent(false)}>
-                Send another
-              </button>
-            </div>
-          ) : (
-            <form className="panel panel-pad request-form" onSubmit={handleSubmit} noValidate>
-              <div className="dual-field">
-                <label className="field-group">
-                  <span>Name</span>
-                  <input className="field" name="name" value={form.name} onChange={handleChange} placeholder="Your name" />
-                </label>
-                <label className="field-group">
-                  <span>Email</span>
-                  <input className="field" name="email" type="email" value={form.email} onChange={handleChange} placeholder="you@example.com" />
-                </label>
-              </div>
-
-              <label className="field-group">
-                <span>Topic</span>
-                <select className="field" name="topic" value={form.topic} onChange={handleChange}>
-                  <option value="general">General question</option>
-                  <option value="listing">Problem with a listing</option>
-                  <option value="account">Account or profile</option>
-                  <option value="feature">Feature request</option>
-                  <option value="business">Dealer or partnership</option>
-                </select>
-              </label>
-
-              <label className="field-group">
-                <span>Message</span>
-                <textarea className="field" name="message" rows={5} value={form.message} onChange={handleChange} placeholder="Tell us what you need." />
-              </label>
-
-              {error && <p className="request-error">{error}</p>}
-
-              <button className="btn how-action" type="submit">
-                Send request
-                <FiArrowRight />
-              </button>
-            </form>
-          )}
+          <h2 className="section-title">Need help?</h2>
+          <Link className="btn how-action" to="/help#contact">
+            Contact support <FiArrowRight aria-hidden="true" />
+          </Link>
         </section>
       </main>
 

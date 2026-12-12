@@ -38,10 +38,10 @@ export default function Footer() {
         <nav className="site-footer-links" aria-label="Company">
           <h3>Company</h3>
           <Link to="/how-it-works">How it works</Link>
-          <Link to="/how-it-works">Frequently asked questions</Link>
-          <Link to="/how-it-works#contact">
+          <Link to="/help">Help centre</Link>
+          <Link to="/help#contact">
             <FiMail />
-            Send us a request
+            Contact support
           </Link>
         </nav>
 

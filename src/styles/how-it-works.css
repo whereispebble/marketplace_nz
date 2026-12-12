@@ -232,55 +232,6 @@ html:has(.how-shell) {
   line-height: 1.6;
 }
 
-.request-form {
-  display: grid;
-  gap: 14px;
-  width: min(680px, 100%);
-}
-
-.request-form textarea.field {
-  min-height: 120px;
-  padding: 12px 14px;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.request-form .btn {
-  justify-self: start;
-}
-
-.request-error {
-  margin: 0;
-  color: #c0392b;
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-
-.request-sent {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: min(680px, 100%);
-}
-
-.request-sent svg {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  color: var(--accent-dark);
-}
-
-.request-sent p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-.request-sent .btn {
-  margin-left: auto;
-  flex: 0 0 auto;
-}
-
 /* En escritorio el perfil es un boton neutro: no debe competir con las
    llamadas a la accion reales de la pagina. En movil se mantiene el estilo de
    la barra inferior fija, por eso la regla va limitada por media query. */
@@ -312,17 +263,6 @@ html:has(.how-shell) {
 @media (max-width: 900px) {
   .how-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
-  .request-sent {
-    flex-wrap: wrap;
-  }
-
-  .request-sent .btn {
-    margin-left: 0;
-    width: 100%;
   }
 }
 
