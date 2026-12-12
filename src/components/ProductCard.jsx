@@ -16,7 +16,6 @@ import { FiCheckCircle, FiEdit3, FiMapPin, FiMoreHorizontal, FiPauseCircle, FiPl
 import { FAVORITES_UPDATED_EVENT, isFavorite, toggleFavorite } from '../services/favorites'
 import { listingBadge, listingStatusBadge } from '../constants/listingStatus'
 import { VEHICLE_PLACEHOLDER } from '../constants/branding'
-import ProductEngagement from './ProductEngagement'
 import ProductPrice from './ProductPrice'
 
 // owned: es un anuncio propio, asi que en vez de guardarlo se gestiona.
@@ -193,7 +192,6 @@ export default function ProductCard({ product, initiallyLiked = false, owned = f
             src={product.image || VEHICLE_PLACEHOLDER}
             alt={product.title}
           />
-          {!preview && <ProductEngagement product={product} liked={liked} />}
         </div>
 
         <div className="product-info">
