@@ -4,12 +4,9 @@ import { FiChevronDown, FiMail } from 'react-icons/fi'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
 import SupportContactForm from '../components/SupportContactForm'
+import { SUPPORT_EMAIL } from '../constants/support'
 
 const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim()
-const configuredEmail = import.meta.env.VITE_SUPPORT_EMAIL?.trim()
-const supportEmail = /^[a-z0-9._+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(configuredEmail || '')
-  ? configuredEmail
-  : 'hello@swapy.co.nz'
 
 const topics = [
   {
@@ -68,8 +65,8 @@ export default function Help() {
               <SupportContactForm siteKey={siteKey} />
             </>
           )}
-          <a className="btn btn-secondary" href={`mailto:${supportEmail}`}>
-            <FiMail aria-hidden="true" /> Email support
+          <a className="btn btn-secondary" href={`mailto:${SUPPORT_EMAIL}`}>
+            <FiMail aria-hidden="true" /> {SUPPORT_EMAIL}
           </a>
         </section>
       </main>
