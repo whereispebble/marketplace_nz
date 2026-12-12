@@ -215,6 +215,85 @@ test('database isolation, conversation integrity and atomic image updates', asyn
    })
  })
 
+ await t.test('moderation accepts reports, keeps cases private, and tracks resolution', async () => {
+   const moderation = await readFile(new URL('../supabase/2026-12-01-support-moderation.sql', import.meta.url), 'utf8')
+   await db.exec(moderation)
+   await db.exec(moderation)
+   await db.query('insert into public.moderation_members(user_id) values ($1)', [C])
+
+   const submit = (type, id, reason) => db.query(
+     'select public.submit_roadmarket_report($1,$2,$3,$4) as id',
+     [type, id, reason, 'Sensitive case context'],
+   )
+   const [listingReport, profileReport] = await asUser(A, async () => {
+     const listing = (await submit('listing', P, 'Scam or fraud')).rows[0].id
+     const profile = (await submit('profile', B, 'Other')).rows[0].id
+     await assert.rejects(submit('listing', P, 'Other'), { code: '23505' })
+     await assert.rejects(submit('profile', A, 'Other'), { code: '22023' })
+     await assert.rejects(db.query('select * from public.user_reports'), { code: '42501' })
+     return [listing, profile]
+   })
+   await asUser(B, async () => {
+     assert.equal((await db.query('select public.moderation_alert_count() as count')).rows[0].count, null)
+     await assert.rejects(db.query('select * from public.list_roadmarket_reports()'), { code: '42501' })
+     await assert.rejects(
+       db.query("select public.review_roadmarket_report($1, 'open', 'resolved', 'Closed')", [listingReport]),
+       { code: '42501' },
+     )
+     await assert.rejects(db.query('insert into public.moderation_members(user_id) values ($1)', [B]), { code: '42501' })
+   })
+   await asUser(C, async () => {
+     assert.equal((await db.query('select public.moderation_alert_count() as count')).rows[0].count, 2)
+     const { rows } = await db.query('select * from public.list_roadmarket_reports()')
+     assert.deepEqual(rows.map(row => row.id), [listingReport, profileReport])
+     assert.equal(rows[0].listing_id, P)
+     assert.equal(rows[0].reported_user_id, B)
+     assert.equal(rows[0].details, 'Sensitive case context')
+     const reviewing = await db.query("select public.review_roadmarket_report($1,'open','reviewing') as saved", [listingReport])
+     assert.equal(reviewing.rows[0].saved, true)
+     const stale = await db.query("select public.review_roadmarket_report($1,'open','resolved','Stale') as saved", [listingReport])
+     assert.equal(stale.rows[0].saved, false)
+     await assert.rejects(db.query("select public.review_roadmarket_report($1,'reviewing','resolved',' ')", [listingReport]), { code: '22023' })
+     const resolved = await db.query("select public.review_roadmarket_report($1,'reviewing','resolved','Reviewed listing') as saved", [listingReport])
+     assert.equal(resolved.rows[0].saved, true)
+     assert.equal((await db.query('select public.moderation_alert_count() as count')).rows[0].count, 1)
+     const byReference = await db.query('select * from public.list_roadmarket_reports(false,0,$1)', [listingReport])
+     assert.equal(byReference.rows[0].status, 'resolved')
+     assert.equal(byReference.rows[0].resolution_note, 'Reviewed listing')
+   })
+ })
+
+ await t.test('moderation email retries failed deliveries and sends only case references', async () => {
+   // Shim the hosting extensions. No network requests or emails are sent.
+   await db.exec(`
+     create schema vault;
+     create schema net;
+     create schema cron;
+     create table vault.decrypted_secrets(name text, decrypted_secret text);
+     create table net.sent(id bigint generated always as identity, body jsonb);
+     create table net._http_response(id bigint, status_code integer);
+     create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds integer)
+       returns bigint language sql as $$ insert into net.sent(body) values (body) returning id $$;
+     create function cron.schedule(text, text, text) returns bigint language sql as $$ select 1::bigint $$;
+     insert into vault.decrypted_secrets values
+       ('roadmarket_moderation_alert_url','https://roadmarket.example/api/moderation-alerts'),
+       ('roadmarket_moderation_alert_secret', repeat('0',32));
+   `)
+   const alerts = await readFile(new URL('../supabase/2026-12-01-support-gmail.sql', import.meta.url), 'utf8')
+   await db.exec(alerts.replace(/^create extension .*;$/gm, ''))
+   const caseId = (await db.query("select id from public.user_reports where status='open'")).rows[0].id
+   const dispatch = 'select public.dispatch_roadmarket_moderation_alerts()'
+   await db.exec(dispatch)
+   await db.exec(dispatch)
+   assert.deepEqual((await db.query('select body from net.sent')).rows, [{ body: { caseIds: [caseId] } }])
+   await db.exec("insert into net._http_response values (1,502); update public.user_reports set alert_requested_at = now() - interval '31 minutes' where alert_request_id = 1")
+   await db.exec(dispatch)
+   await db.exec('insert into net._http_response values (2,200)')
+   await db.exec(dispatch)
+   assert.equal((await db.query('select count(*) from net.sent')).rows[0].count, 2)
+   assert.ok((await db.query('select alert_delivered_at from public.user_reports where id=$1', [caseId])).rows[0].alert_delivered_at)
+ })
+
  await t.test('the first public price survives further edits and discounts only show below it', async () => {
    const migration = await readFile(new URL('../supabase/2026-12-04-product-original-price.sql', import.meta.url), 'utf8')
    await db.exec(migration)

@@ -23,6 +23,8 @@ const Profile = lazy(() => import('./pages/Profile'))
 const Favorites = lazy(() => import('./pages/Favorites'))
 const Chat = lazy(() => import('./pages/Chat'))
 const HowItWorks = lazy(() => import('./pages/HowItWorks'))
+const Help = lazy(() => import('./pages/Help'))
+const Moderation = lazy(() => import('./pages/Moderation'))
 const Legal = lazy(() => import('./pages/Legal'))
 
 function App() {
@@ -42,6 +44,7 @@ function App() {
         <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
         <Route path="/product/:id" element={<ProductDetail />} />
         <Route path="/how-it-works" element={<HowItWorks />} />
+        <Route path="/help" element={<Help />} />
         <Route path="/privacy" element={<Legal document="privacy" />} />
         <Route path="/terms" element={<Legal document="terms" />} />
         {/* Perfil publico de un vendedor: sus anuncios, sin datos de contacto. */}
@@ -54,6 +57,7 @@ function App() {
         <Route path="/favorites" element={<RequireAuth><Favorites /></RequireAuth>} />
         <Route path="/chats" element={<RequireAuth><Chat /></RequireAuth>} />
         <Route path="/chats/:chatId" element={<RequireAuth><Chat /></RequireAuth>} />
+        <Route path="/moderation" element={<RequireAuth><Moderation /></RequireAuth>} />
         <Route path="*" element={<main className="container page-section"><h1>Page not found</h1><Link to="/">Browse vehicles</Link></main>} />
       </Routes>
       </Suspense>

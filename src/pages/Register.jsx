@@ -137,6 +137,7 @@ export default function Register() {
 
   if (success) {
     return (
+      <div className="login-photo-shell">
       <main className="form-shell">
         <section className="panel panel-pad auth-card" style={{ textAlign: 'center' }}>
           <div className="login-heading">
@@ -149,10 +150,12 @@ export default function Register() {
           <Link to="/login" className="btn btn-primary" style={{ marginTop: 18 }}>Go to login</Link>
         </section>
       </main>
+      </div>
     )
   }
 
   return (
+    <div className="login-photo-shell">
     <main className="form-shell">
       <section className="panel panel-pad auth-card">
         <div className="login-heading">
@@ -234,5 +237,6 @@ export default function Register() {
         </p>
       </section>
     </main>
+    </div>
   )
 }

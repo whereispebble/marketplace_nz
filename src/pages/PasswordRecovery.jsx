@@ -59,5 +59,6 @@ export default function PasswordRecovery({ reset = false }) {
       </form>
     )}
     <p><Link to={reset && done ? '/profile' : '/login'}>{reset && done ? 'Go to your account' : 'Back to sign in'}</Link></p>
+    {!done && <p><Link to="/help#contact">Contact support</Link></p>}
   </section></main>
 }

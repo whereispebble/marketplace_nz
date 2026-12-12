@@ -12,26 +12,19 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { FiCamera, FiEdit3, FiFlag, FiLogOut, FiMapPin, FiMoreHorizontal, FiPackage, FiSettings, FiStar, FiTrash2 } from 'react-icons/fi'
+import { FiCamera, FiEdit3, FiLogOut, FiMapPin, FiPackage, FiSettings, FiStar, FiTrash2 } from 'react-icons/fi'
 import { supabase } from '../services/supabase'
 import { getCurrentUser, signOut } from '../services/session'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import ProductCard from '../components/ProductCard'
+import ReportButton from '../components/ReportButton'
 import LoadingScreen from '../components/LoadingScreen'
 import { getFavoriteProducts } from '../services/favorites'
 import { hasCompleteListing } from '../services/publicationSchema'
 import { PUBLIC_LISTING_STATUSES } from '../constants/listingStatus'
 import { DEV_PROFILE, isDevSessionActive } from '../services/devAuth'
 import { loadDevListings, saveDevListing } from '../services/devData'
-
-const REPORT_REASONS = [
-  'Scam or fraud',
-  'Fake or misleading listing',
-  'Offensive or abusive behaviour',
-  'Spam',
-  'Other',
-]
 
 /** Perfil vacio mientras se cargan los datos reales. */
 const EMPTY_PROFILE = {
@@ -70,14 +63,6 @@ export default function Profile() {
   const [savedLoading, setSavedLoading] = useState(false)
   const [reviews, setReviews] = useState([])
 
-  // Menu de los tres puntos y formulario de denuncia de un perfil ajeno.
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-  const [reportOpen, setReportOpen] = useState(false)
-  const [reportReason, setReportReason] = useState(REPORT_REASONS[0])
-  const [reportDetails, setReportDetails] = useState('')
-  const [reportSent, setReportSent] = useState(false)
-  const [reportBusy, setReportBusy] = useState(false)
-
   // Cambio de la foto de perfil.
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false)
   const [avatarBusy, setAvatarBusy] = useState(false)
@@ -95,7 +80,6 @@ export default function Profile() {
 
   const avatarInputRef = useRef(null)
   const avatarMenuRef = useRef(null)
-  const moreMenuRef = useRef(null)
   const settingsMenuRef = useRef(null)
   const updatingListings = useRef(new Set())
 
@@ -268,26 +252,6 @@ export default function Profile() {
     }
   }, [avatarMenuOpen])
 
-  // El menu de los tres puntos se cierra al pulsar fuera o con Escape.
-  useEffect(() => {
-    if (!moreMenuOpen) return undefined
-
-    const handleClickOutside = event => {
-      if (!moreMenuRef.current?.contains(event.target)) setMoreMenuOpen(false)
-    }
-    const handleKeyDown = event => {
-      if (event.key === 'Escape') setMoreMenuOpen(false)
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [moreMenuOpen])
-
   // Las opciones de la cuenta se cierran al pulsar fuera o con Escape.
   useEffect(() => {
     if (!settingsMenuOpen) return undefined
@@ -418,47 +382,6 @@ export default function Profile() {
     setListings(current => current.filter(item => item.id !== listingId))
     setDeleteTarget(null)
     setDeleteBusy(false)
-  }
-
-  /**
-   * Envia una denuncia sobre el perfil que se esta viendo.
-   * Requiere sesion: la politica de user_reports exige que reporter_id sea el
-   * usuario identificado, asi que una denuncia anonima se rechazaria.
-   */
-  const handleReport = async () => {
-    setReportBusy(true)
-    const user = await getCurrentUser()
-
-    if (!user) {
-      setReportBusy(false)
-      navigate('/login', { replace: true })
-      return
-    }
-
-    // Las acciones de la sesion DEV nunca escriben en tablas reales.
-    if (isDevSessionActive()) {
-      setReportBusy(false)
-      setReportSent(true)
-      return
-    }
-
-    const { error } = await supabase.from('user_reports').insert({
-      reported_user_id: sellerId,
-      reporter_id: user.id,
-      reason: reportReason,
-      details: reportDetails.trim() || null,
-    })
-
-    setReportBusy(false)
-    if (error) { setActionError('Report could not be sent. Please try again.'); return }
-    setReportSent(true)
-  }
-
-  const closeReport = () => {
-    setReportOpen(false)
-    setReportSent(false)
-    setReportReason(REPORT_REASONS[0])
-    setReportDetails('')
   }
 
   /**
@@ -728,31 +651,7 @@ export default function Profile() {
             </div>
             {isPublicProfile && (
               <div className="profile-public-actions">
-                <div className="more-menu" ref={moreMenuRef}>
-                  <button
-                    className="icon-btn"
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={moreMenuOpen}
-                    aria-label="More options"
-                    onClick={() => setMoreMenuOpen(current => !current)}
-                  >
-                    <FiMoreHorizontal />
-                  </button>
-                  {moreMenuOpen && (
-                    <div className="avatar-menu more-menu-list" role="menu">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="is-danger"
-                        onClick={() => { setMoreMenuOpen(false); setReportOpen(true) }}
-                      >
-                        <FiFlag />
-                        Report user
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <ReportButton key={sellerId} targetType="profile" targetId={sellerId} />
               </div>
             )}
             {!isPublicProfile && <div className="profile-account-actions">
@@ -862,49 +761,6 @@ export default function Profile() {
           )
         )}
       </main>
-
-      {reportOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Report user" onClick={closeReport}>
-          <div className="panel panel-pad modal-card" onClick={event => event.stopPropagation()}>
-            {reportSent ? (
-              <>
-                <h2 className="section-title" style={{ fontSize: '1.2rem' }}>Report sent</h2>
-                <p className="section-subtitle">Thanks for letting us know. Our team reviews every report about {profile.username}.</p>
-                <div className="modal-actions">
-                  <button className="btn btn-primary" type="button" onClick={closeReport}>Close</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 className="section-title" style={{ fontSize: '1.2rem' }}>Report {profile.username}</h2>
-                <p className="section-subtitle">Tell us what is wrong. Reports are private and the seller is not notified.</p>
-                <label className="field-group">
-                  <span>Reason</span>
-                  <select className="field" value={reportReason} onChange={event => setReportReason(event.target.value)}>
-                    {REPORT_REASONS.map(reason => <option key={reason} value={reason}>{reason}</option>)}
-                  </select>
-                </label>
-                <label className="field-group" style={{ marginTop: 12 }}>
-                  <span>Details (optional)</span>
-                  <textarea
-                    className="field"
-                    rows={4}
-                    placeholder="What happened?"
-                    value={reportDetails}
-                    onChange={event => setReportDetails(event.target.value)}
-                  />
-                </label>
-                <div className="modal-actions">
-                  <button className="btn btn-secondary" type="button" onClick={closeReport}>Cancel</button>
-                  <button className="btn btn-primary" type="button" disabled={reportBusy} onClick={handleReport}>
-                    {reportBusy ? 'Sending...' : 'Send report'}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
 
       {deleteTarget && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-listing-title" onClick={() => { if (!deleteBusy) setDeleteTarget(null) }}>

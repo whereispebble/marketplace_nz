@@ -34,6 +34,7 @@
 
 /* Paginas sueltas y piezas globales. */
 @import "./styles/how-it-works.css";
+@import "./styles/support.css";
 @import "./styles/footer.css";
 @import "./styles/legal.css";
 @import "./styles/mobile-menu.css";
