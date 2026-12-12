@@ -1,7 +1,7 @@
 import { env } from 'node:process'
 import { timingSafeEqual } from 'node:crypto'
 import nodemailer from 'nodemailer'
-import { SUPPORT_TOPICS } from '../src/constants/support.js'
+import { SUPPORT_EMAIL, SUPPORT_TOPICS } from '../src/constants/support.js'
 import { isUuid } from '../src/services/validation.js'
 
 const emailPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
@@ -37,12 +37,12 @@ export async function verifySupportChallenge(token, secret, allowedHosts) {
     && allowedHosts.includes(result.hostname)
 }
 
-async function sendToGmail({ address, appPassword }, message) {
+async function sendViaResend({ address, recipient, apiKey }, message) {
   const transport = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
+    host: 'smtp.resend.com',
     port: 465,
     secure: true,
-    auth: { user: address, pass: appPassword },
+    auth: { user: 'resend', pass: apiKey },
     connectionTimeout: 5000,
     greetingTimeout: 5000,
     socketTimeout: 8000,
@@ -50,25 +50,26 @@ async function sendToGmail({ address, appPassword }, message) {
     disableUrlAccess: true,
   })
   const result = await transport.sendMail({
-    from: { name: 'RoadMarket Support', address },
-    to: [{ address }],
+    from: { name: 'RoadMarket', address },
+    to: [{ address: recipient }],
     ...message,
   })
-  if (!result.accepted?.length) throw new Error('Gmail did not accept the notification')
+  if (!result.accepted?.length) throw new Error('Resend did not accept the notification')
 }
 
 function readConfig(settings) {
   return {
-    address: text(settings.GMAIL_SUPPORT_ADDRESS),
-    appPassword: text(settings.GMAIL_APP_PASSWORD).replace(/\s+/g, ''),
+    address: text(settings.MAIL_FROM_ADDRESS) || 'no-reply@roadmarket.co.nz',
+    recipient: SUPPORT_EMAIL,
+    apiKey: text(settings.RESEND_API_KEY),
   }
 }
 
 function mailEnabled(config) {
-  return emailPattern.test(config.address) && Boolean(config.appPassword)
+  return emailPattern.test(config.address) && Boolean(config.apiKey)
 }
 
-export function makeSupportHandler({ settings = env, verify = verifySupportChallenge, send = sendToGmail } = {}) {
+export function makeSupportHandler({ settings = env, verify = verifySupportChallenge, send = sendViaResend } = {}) {
   return async function support(req, res) {
     if (!requirePost(req, res)) return
     const config = readConfig(settings)
@@ -115,7 +116,7 @@ function validBearer(header, secret) {
   return expected.length === received.length && timingSafeEqual(expected, received)
 }
 
-export function makeModerationAlertHandler({ settings = env, send = sendToGmail } = {}) {
+export function makeModerationAlertHandler({ settings = env, send = sendViaResend } = {}) {
   return async function moderationAlerts(req, res) {
     if (!requirePost(req, res)) return
     if (!validBearer(req.headers.authorization, text(settings.MODERATION_ALERT_SECRET))) {

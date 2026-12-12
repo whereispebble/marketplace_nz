@@ -1,3 +1,5 @@
+export const SUPPORT_EMAIL = 'mail@roadmarket.co.nz'
+
 export const SUPPORT_TOPICS = {
   account: 'Account or sign-in',
   listing: 'Publishing or managing a listing',
