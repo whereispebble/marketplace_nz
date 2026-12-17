@@ -11,6 +11,38 @@
   align-items: start;
 }
 
+.detail-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.detail-title-row .page-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-listing-options {
+  position: relative;
+  flex: none;
+}
+
+.detail-listing-options-toggle {
+  width: 44px;
+  padding: 0;
+}
+
+.detail-listing-options-toggle[aria-expanded="true"] {
+  background: var(--surface-soft);
+}
+
+.avatar-menu.detail-listing-options-panel {
+  left: auto;
+  right: 0;
+  min-width: 152px;
+}
+
 .media-viewer {
   overflow: hidden;
   border-radius: 22px;
