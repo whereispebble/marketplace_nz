@@ -622,7 +622,7 @@ export default function NewProduct() {
   }
 
   return (
-    <div className="app-shell photo-shell">
+    <div className="app-shell photo-shell sell-shell">
       <div className="photo-background" style={{ backgroundImage: `url(${sellBackground})` }} aria-hidden="true" />
 
       <Navbar compact />

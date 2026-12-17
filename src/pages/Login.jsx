@@ -11,7 +11,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FaFacebookF, FaGoogle } from 'react-icons/fa'
 import { FiArrowRight, FiEye, FiEyeOff, FiLock, FiMail } from 'react-icons/fi'
 import { getAuthErrorMessage, supabase } from '../services/supabase'
-import { getAuthRedirectUrl, hasAuthLinkError } from '../services/authRedirects'
+import { getAuthRedirectUrl, hasAuthLinkError, getLoginDestination, rememberLoginDestination, clearLoginDestination } from '../services/authRedirects'
 import { useSession } from '../services/session'
 import Footer from '../components/Footer'
 import BrandLogo from '../components/BrandLogo'
@@ -25,6 +25,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [destination] = useState(() => getLoginDestination(location.state?.from, window.sessionStorage))
 
   /**
    * Con sesion ya iniciada esta pantalla no pinta nada, asi que se sale de
@@ -34,8 +35,9 @@ export default function Login() {
    */
   useEffect(() => {
     if (sessionLoading || !user) return
-    navigate('/', { replace: true })
-  }, [user, sessionLoading, navigate])
+    clearLoginDestination(window.sessionStorage)
+    navigate(destination, { replace: true })
+  }, [user, sessionLoading, navigate, destination])
 
   /**
    * Identifica al usuario con email y contrasena.
@@ -58,7 +60,8 @@ export default function Login() {
       setLoading(false)
       return
     }
-    navigate('/', { replace: true })
+    clearLoginDestination(window.sessionStorage)
+    navigate(destination, { replace: true })
   }
 
   /**
@@ -69,6 +72,7 @@ export default function Login() {
     setLoading(true)
     setError('')
     try {
+      rememberLoginDestination(destination, window.sessionStorage)
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: { redirectTo: getAuthRedirectUrl('/login') },
