@@ -328,7 +328,10 @@ export default function ProductDetail() {
                   <span className={`badge ${statusBadge.className}`}>{statusBadge.label}</span>
                 </div>
               )}
-              <h1 className="page-title">{product.title}</h1>
+              <div className="detail-title-row">
+                <h1 className="page-title">{product.title}</h1>
+                {!isOwner && <ReportButton key={product.id} targetType="listing" targetId={product.id} />}
+              </div>
               <p className="product-price" style={{ fontSize: '2.4rem', marginTop: 16 }}>
                 <ProductPrice product={product} />
               </p>
@@ -372,7 +375,6 @@ export default function ProductDetail() {
                 <FiHeart fill={liked ? 'currentColor' : 'none'} />
                 {liked ? 'Saved' : 'Save vehicle'}
               </button>}
-              {!isOwner && <ReportButton key={product.id} targetType="listing" targetId={product.id} />}
             </section>
 
             <section className="panel panel-pad">
