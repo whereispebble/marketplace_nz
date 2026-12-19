@@ -136,11 +136,12 @@ export default function Navbar({ compact = false, title }) {
         <button
           className="menu-toggle"
           type="button"
-          aria-label="Open menu"
+          aria-label={unreadCount ? `Open menu, ${unreadCount} unread messages` : 'Open menu'}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(true)}
         >
           <FiMenu />
+          <NotificationBadge count={unreadCount} />
         </button>
 
         <div className="nav-actions" aria-label="Main navigation">
@@ -181,6 +182,7 @@ export default function Navbar({ compact = false, title }) {
                       key={`${section.title}-${link.to}`}
                       to={link.to}
                       end={link.end}
+                      onClick={() => setMenuOpen(false)}
                       aria-label={link.to === '/chats' && unreadCount ? `Messages, ${unreadCount} unread messages` : undefined}
                       className={({ isActive }) => `mobile-menu-link ${isActive ? 'is-active' : ''}`}
                     >

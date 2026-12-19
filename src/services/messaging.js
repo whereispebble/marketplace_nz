@@ -96,6 +96,16 @@ export function loadConversationMessages(client, chatId) {
     .order('created_at').order('id'))
 }
 
+export async function markConversationMessagesRead(client, chatId, userId, messageIds) {
+  const readAt = new Date().toISOString()
+  for (let offset = 0; offset < messageIds.length; offset += 100) {
+    const { error } = await client.from('messages').update({ read_at: readAt })
+      .eq('chat_id', chatId).neq('sender_id', userId)
+      .in('id', messageIds.slice(offset, offset + 100)).is('read_at', null)
+    if (error) throw error
+  }
+}
+
 export function createAttachmentUrlCache(client, now = Date.now) {
   const entries = new Map()
   const pending = new Map()
