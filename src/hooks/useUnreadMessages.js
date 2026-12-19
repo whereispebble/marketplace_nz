@@ -20,7 +20,7 @@ export function useUnreadMessages(user) {
       clearTimeout(timer)
       try {
         const count = await getUnreadMessageCount(supabase, userId)
-        if (!ignore) setResult({ userId, count })
+        if (!ignore && !refreshPending) setResult({ userId, count })
       } catch {
         // Retain the last confirmed count during a temporary connection error.
       } finally {

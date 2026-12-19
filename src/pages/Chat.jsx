@@ -16,7 +16,7 @@ import LoadingScreen from '../components/LoadingScreen'
 import { loadMockVehicles, saveDevListing } from '../services/devData'
 import { isDevSessionActive } from '../services/devAuth'
 import { isUuid } from '../services/validation'
-import { createAttachmentUrlCache, loadConversationMessages, loadInbox, MESSAGES_UPDATED_EVENT, notifyMessagesChanged } from '../services/messaging'
+import { createAttachmentUrlCache, loadConversationMessages, loadInbox, markConversationMessagesRead, MESSAGES_UPDATED_EVENT, notifyMessagesChanged } from '../services/messaging'
 import { VEHICLE_PLACEHOLDER } from '../constants/branding'
 
 /**
@@ -139,20 +139,27 @@ export default function Chat() {
     let ignore = false
     let timer
     let busy = false
+    let readStateChanged = false
     let userId
+
+    function onMessagesUpdated() {
+      readStateChanged = true
+      refreshInbox()
+    }
 
     async function refreshInbox() {
       if (ignore || busy || !userId || document.visibilityState === 'hidden') return
       busy = true
+      readStateChanged = false
       clearTimeout(timer)
       try {
         const next = await loadInbox(supabase, userId)
-        if (!ignore) setChats(next)
+        if (!ignore && !readStateChanged) setChats(next)
       } catch {
         if (!ignore) setMessageError('The inbox could not refresh. Reconnecting…')
       } finally {
         busy = false
-        if (!ignore) timer = setTimeout(refreshInbox, 10000)
+        if (!ignore) timer = setTimeout(refreshInbox, readStateChanged ? 0 : 10000)
       }
     }
 
@@ -172,7 +179,6 @@ export default function Chat() {
       const { data: { user } } = await supabase.auth.getUser()
       if (ignore) return
       if (!user) { setChatsLoading(false); return }
-      userId = user.id
       let requested = chatId
       if (requestedProductId) {
         if (!isUuid(requestedProductId) || (requestedSellerId && !isUuid(requestedSellerId))) throw new Error('Invalid conversation link.')
@@ -182,13 +188,14 @@ export default function Chat() {
         if (error) throw error
         requested = opened.id
       }
-      const realChats = await loadInbox(supabase, userId)
+      const realChats = await loadInbox(supabase, user.id)
       if (ignore) return
       if (requested && !realChats.some(chat => chat.id === requested)) throw new Error('Conversation unavailable.')
       setChats(realChats)
       setSelectedChatId(requested || realChats[0]?.id || null)
       setMobileChatOpen(Boolean(requested))
       setChatsLoading(false)
+      userId = user.id
       timer = setTimeout(refreshInbox, 10000)
     }
 
@@ -199,13 +206,13 @@ export default function Chat() {
         setChatError('Could not open conversations. Please reload to try again.')
       }
     })
-    window.addEventListener(MESSAGES_UPDATED_EVENT, refreshInbox)
+    window.addEventListener(MESSAGES_UPDATED_EVENT, onMessagesUpdated)
     window.addEventListener('focus', refreshInbox)
     document.addEventListener('visibilitychange', refreshInbox)
     return () => {
       ignore = true
       clearTimeout(timer)
-      window.removeEventListener(MESSAGES_UPDATED_EVENT, refreshInbox)
+      window.removeEventListener(MESSAGES_UPDATED_EVENT, onMessagesUpdated)
       window.removeEventListener('focus', refreshInbox)
       document.removeEventListener('visibilitychange', refreshInbox)
     }
@@ -219,52 +226,61 @@ export default function Chat() {
     let timer
     const conversationIsVisible = () => document.visibilityState !== 'hidden'
       && (!window.matchMedia('(max-width: 640px)').matches || mobileChatOpen)
+    async function refreshMessages() {
+      try {
+        const nextMessages = await loadConversationMessages(supabase, activeChatId)
+        if (ignore) return
+        setMessages(nextMessages)
+        setMessageError('')
+        const unreadIds = conversationIsVisible()
+          ? nextMessages.filter(message => message.sender_id !== currentUser.id && !message.read_at).map(message => message.id)
+          : []
+        const paths = [...new Set(nextMessages.map(message => message.attachment_path).filter(Boolean))]
+        const signing = Promise.all(paths.map(async path => {
+          try { return [path, await attachmentCache.get(path)] } catch { return [path, null] }
+        }))
+        if (unreadIds.length) {
+          try {
+            await markConversationMessagesRead(supabase, activeChatId, currentUser.id, unreadIds)
+            if (!ignore) setChats(current => current.map(chat => chat.id === activeChatId
+              ? { ...chat, unread: Math.max(0, chat.unread - unreadIds.length) }
+              : chat))
+          } finally {
+            // Recount confirmed reads even when the user has left the conversation.
+            notifyMessagesChanged()
+          }
+        }
+        const signed = await signing
+        if (!ignore) setAttachmentUrls(Object.fromEntries(signed))
+      } catch {
+        if (!ignore) setMessageError('Messages could not refresh. Reconnecting…')
+      }
+    }
+
+    async function refreshDetails() {
+      const [offer, review, sale] = await Promise.allSettled([
+        supabase.from('offers').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: false }).limit(1),
+        supabase.from('reviews').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: true }),
+        supabase.from('chats').select('sold_at').eq('id', activeChatId).single(),
+      ])
+      if (ignore) return
+      if (offer.status === 'fulfilled' && !offer.value.error) {
+        setOffers(current => ({ ...current, [activeChatId]: offer.value.data?.[0] || null }))
+      }
+      if (review.status === 'fulfilled' && !review.value.error) setChatReviews(review.value.data || [])
+      if (sale.status === 'fulfilled' && !sale.value.error) {
+        setChats(current => current.map(chat => chat.id === activeChatId
+          ? { ...chat, sold_at: sale.value.data?.sold_at || null }
+          : chat))
+      }
+    }
+
     async function refresh() {
       if (ignore || busy || !conversationIsVisible()) return
       busy = true
       clearTimeout(timer)
       try {
-        const [data, offerResult, reviewResult, chatStateResult] = await Promise.all([
-          loadConversationMessages(supabase, activeChatId),
-          supabase.from('offers').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: false }).limit(1),
-          supabase.from('reviews').select('*').eq('chat_id', activeChatId).order('created_at', { ascending: true }),
-          supabase.from('chats').select('sold_at').eq('id', activeChatId).single(),
-        ])
-        if (offerResult.error || reviewResult.error || chatStateResult.error) throw offerResult.error || reviewResult.error || chatStateResult.error
-        if (ignore) return
-        let nextMessages = data
-        const unreadIds = conversationIsVisible()
-          ? nextMessages.filter(message => message.sender_id !== currentUser.id && !message.read_at).map(message => message.id)
-          : []
-        if (unreadIds.length) {
-          const readAt = new Date().toISOString()
-          // Scope the acknowledgement to this conversation and the recipient.
-          for (let offset = 0; offset < unreadIds.length; offset += 100) {
-            const { error } = await supabase.from('messages').update({ read_at: readAt })
-              .eq('chat_id', activeChatId).neq('sender_id', currentUser.id)
-              .in('id', unreadIds.slice(offset, offset + 100)).is('read_at', null)
-            if (error) throw error
-          }
-          const unreadSet = new Set(unreadIds)
-          nextMessages = nextMessages.map(message => unreadSet.has(message.id) ? { ...message, read_at: readAt } : message)
-          if (!ignore) {
-            setChats(current => current.map(chat => chat.id === activeChatId ? { ...chat, unread: 0 } : chat))
-            notifyMessagesChanged()
-          }
-        }
-        if (ignore) return
-        setMessages(nextMessages)
-        setMessageError('')
-        setChatReviews(reviewResult.data || [])
-        setChats(current => current.map(chat => chat.id === activeChatId ? { ...chat, sold_at: chatStateResult.data?.sold_at || null } : chat))
-        setOffers(current => ({ ...current, [activeChatId]: offerResult.data?.[0] || null }))
-        const paths = [...new Set(nextMessages.map(message => message.attachment_path).filter(Boolean))]
-        const signed = await Promise.all(paths.map(async path => {
-          try { return [path, await attachmentCache.get(path)] } catch { return [path, null] }
-        }))
-        if (!ignore) setAttachmentUrls(Object.fromEntries(signed))
-      } catch {
-        if (!ignore) setMessageError('Messages could not refresh. Reconnecting…')
+        await Promise.all([refreshMessages(), refreshDetails()])
       } finally {
         busy = false
         if (!ignore) timer = setTimeout(refresh, 4000)
