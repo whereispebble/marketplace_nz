@@ -6,6 +6,7 @@
 import { Link } from 'react-router-dom'
 import { FiHeart, FiMail, FiMessageCircle } from 'react-icons/fi'
 import BrandLogo from './BrandLogo'
+import { CookieSettingsButton } from './CookieConsent'
 
 export default function Footer() {
   const year = new Date().getFullYear()
@@ -49,6 +50,7 @@ export default function Footer() {
           <h3>Legal</h3>
           <Link to="/privacy">Privacy policy</Link>
           <Link to="/terms">Terms of use</Link>
+          <CookieSettingsButton />
         </nav>
       </div>
 

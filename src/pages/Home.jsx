@@ -42,6 +42,7 @@ import {
 } from '../services/vehicleFilters'
 import { NZ_VEHICLE_CATALOG } from '../data/nzVehicleCatalog'
 import { useSession } from '../services/session'
+import { readHomeState, saveHomeState, useCookiePreference } from '../services/browserPreferences'
 import { supabase } from '../services/supabase'
 import { getSavedSearchesError, SAVED_SEARCHES_UNAVAILABLE } from '../services/savedSearches'
 import LoadingScreen from '../components/LoadingScreen'
@@ -50,9 +51,6 @@ const heroBrandImage = '/branding/moonwalk-hero-calm-sea-v4.webp'
 
 /** Clave del navegador donde se guardan las busquedas que el usuario archiva. */
 const SAVED_SEARCHES_KEY = 'swapy:saved-searches'
-
-/** Clave donde se recuerda el estado de la portada al navegar y volver. */
-const HOME_STATE_KEY = 'swapy:home-state'
 
 function readSavedSearches(dev) {
   if (!dev) return []
@@ -64,15 +62,6 @@ function readSavedSearches(dev) {
   }
 }
 
-function readHomeState(scope) {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(HOME_STATE_KEY + scope) || '{}')
-    return saved && typeof saved === 'object' ? saved : {}
-  } catch {
-    return {}
-  }
-}
-
 export default function Home() {
   const { user, loading } = useSession()
   const location = useLocation()
@@ -81,7 +70,8 @@ export default function Home() {
 }
 
 function HomeContent({ user }) {
-  const scope = ':' + (user?.id || 'guest')
+  const scope = user?.id || 'guest'
+  const cookiePreference = useCookiePreference()
   const restoredHomeState = useMemo(() => readHomeState(scope), [scope])
   // Anuncios visibles y estado de carga: lo resuelve el hook.
   const { vehicles, loading, initialLoading, error: vehiclesError } = useVehicles()
@@ -286,14 +276,14 @@ function HomeContent({ user }) {
   }, [savedSearches, searchesReady, user])
 
   useEffect(() => {
-    try { sessionStorage.setItem(HOME_STATE_KEY + scope, JSON.stringify({
+    saveHomeState(scope, {
       draftFilters,
       appliedFilters,
       hasSearched,
       viewMode,
       currentPage,
-    })) } catch { /* Navigation state is optional when storage is blocked. */ }
-  }, [draftFilters, appliedFilters, hasSearched, viewMode, currentPage, scope])
+    }, cookiePreference)
+  }, [draftFilters, appliedFilters, hasSearched, viewMode, currentPage, scope, cookiePreference])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const activePage = Math.min(currentPage, totalPages)

@@ -47,7 +47,8 @@
   font-weight: 800;
 }
 
-.site-footer-links a {
+.site-footer-links a,
+.site-footer-settings {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -57,7 +58,17 @@
   transition: color 0.15s ease;
 }
 
-.site-footer-links a:hover {
+.site-footer-settings {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.site-footer-links a:hover,
+.site-footer-settings:hover {
   color: var(--accent-dark);
 }
 

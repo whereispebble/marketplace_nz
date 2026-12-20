@@ -23,6 +23,7 @@ const LAST_UPDATED = '29 July 2026'
 const PRIVACY = {
   slug: 'privacy',
   title: 'Privacy Policy',
+  lastUpdated: '20 December 2026',
   intro: `This policy explains how ${LEGAL_ENTITY.company} ("RoadMarket", "we", "us") collects, uses, stores and discloses personal information. We are an agency under the Privacy Act 2020 and we handle personal information in line with the 13 information privacy principles (IPPs), including IPP3A, which took effect on 1 May 2026 and covers information we collect about you from a source other than you.`,
   sections: [
     {
@@ -97,10 +98,10 @@ const PRIVACY = {
       ],
     },
     {
-      heading: '10. Cookies and analytics',
+      heading: '10. Cookies and browser storage',
       body: [
-        'RoadMarket uses browser storage to keep you signed in and to remember your saved searches, favourites and filter preferences. These are necessary for the site to work.',
-        'If we add analytics or marketing cookies, we will update this policy and ask for your consent before setting them.',
+        'We use browser storage to keep you signed in, save vehicles you favourite as a guest and remember your cookie choice.',
+        'If you accept optional storage, we also keep your marketplace filters and results view in the browser so they can be restored if you reload the tab. You can change your choice at any time using Cookie settings in the footer.',
       ],
     },
     {
@@ -252,7 +253,7 @@ export default function Legal({ document: documentKey = 'privacy' }) {
       <main className="container page-section legal-page">
         <header className="legal-head">
           <h1 className="page-title">{doc.title}</h1>
-          <p className="legal-updated">Last updated: {LAST_UPDATED}</p>
+          <p className="legal-updated">Last updated: {doc.lastUpdated || LAST_UPDATED}</p>
           <p className="section-subtitle">{doc.intro}</p>
         </header>
 

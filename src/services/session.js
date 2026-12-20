@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { clearGuestFavorites, mergeGuestFavoritesIntoAccount } from './favorites'
+import { clearHomeStates } from './browserPreferences'
 import { DEV_SESSION_EVENT, DEV_USER, isDevSessionActive, setDevSession } from './devAuth'
 
 /** Tope de espera al comprobar la sesion, en milisegundos. */
@@ -51,12 +52,10 @@ export async function signOut() {
   if (error) throw new Error('Could not sign out. Please try again.')
   setDevSession(false)
   clearGuestFavorites()
+  clearHomeStates()
   try {
     localStorage.removeItem('swapy:saved-searches')
     localStorage.removeItem('swapy:requests')
-    for (const key of Object.keys(sessionStorage)) {
-      if (key.startsWith('swapy:home-state')) sessionStorage.removeItem(key)
-    }
   } catch { /* Browser storage may be unavailable. */ }
 }
 

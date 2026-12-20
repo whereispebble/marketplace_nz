@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { FiFileText, FiHeart, FiHome, FiMail, FiMenu, FiPlus, FiShield, FiUser, FiX } from 'react-icons/fi'
 import { useSession } from '../services/session'
+import { clearHomeState } from '../services/browserPreferences'
 import BrandLogo from './BrandLogo'
 import NotificationBadge from './NotificationBadge'
 import { useUnreadMessages } from '../hooks/useUnreadMessages'
@@ -83,7 +84,7 @@ export default function Navbar({ compact = false, title }) {
 
   const resetHome = event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    try { sessionStorage.removeItem('swapy:home-state:' + (user?.id || 'guest')) } catch { /* optional cache */ }
+    clearHomeState(user?.id || 'guest')
     setHidden(false)
     setOpenPath(null)
     window.scrollTo({ top: 0, behavior: 'instant' })

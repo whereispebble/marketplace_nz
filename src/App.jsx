@@ -10,6 +10,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, useNavigate, Link } from 'react-router-dom'
 import RequireAuth from './components/RequireAuth'
+import CookieConsent from './components/CookieConsent'
 import DevToolbar from './components/DevToolbar'
 import LoadingScreen from './components/LoadingScreen'
 import Home from './pages/Home'
@@ -30,41 +31,43 @@ const Legal = lazy(() => import('./pages/Legal'))
 function App() {
   return (
     <BrowserRouter>
-      <ScrollToTop />
-      <PasswordRecoveryRedirect />
-      <Suspense fallback={<LoadingScreen fullPage label="Loading page" />}>
-      <Routes>
-        {/* Portada publica: se puede explorar y abrir anuncios sin cuenta. */}
-        <Route path="/" element={<Home />} />
+      <CookieConsent>
+        <ScrollToTop />
+        <PasswordRecoveryRedirect />
+        <Suspense fallback={<LoadingScreen fullPage label="Loading page" />}>
+          <Routes>
+            {/* Portada publica: se puede explorar y abrir anuncios sin cuenta. */}
+            <Route path="/" element={<Home />} />
 
-        {/* Publicas: cualquiera puede verlas, con o sin cuenta. */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
-        <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
-        <Route path="/product/:id" element={<ProductDetail />} />
-        <Route path="/how-it-works" element={<HowItWorks />} />
-        <Route path="/help" element={<Help />} />
-        <Route path="/privacy" element={<Legal document="privacy" />} />
-        <Route path="/terms" element={<Legal document="terms" />} />
-        {/* Perfil publico de un vendedor: sus anuncios, sin datos de contacto. */}
-        <Route path="/profile/:sellerId" element={<Profile />} />
+            {/* Publicas: cualquiera puede verlas, con o sin cuenta. */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
+            <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
+            <Route path="/product/:id" element={<ProductDetail />} />
+            <Route path="/how-it-works" element={<HowItWorks />} />
+            <Route path="/help" element={<Help />} />
+            <Route path="/privacy" element={<Legal document="privacy" />} />
+            <Route path="/terms" element={<Legal document="terms" />} />
+            {/* Perfil publico de un vendedor: sus anuncios, sin datos de contacto. */}
+            <Route path="/profile/:sellerId" element={<Profile />} />
 
-        {/* Privadas: tocan datos de la cuenta, asi que exigen sesion. */}
-        <Route path="/new-product" element={<RequireAuth><NewProduct /></RequireAuth>} />
-        <Route path="/product/:id/edit" element={<RequireAuth><NewProduct /></RequireAuth>} />
-        <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
-        <Route path="/favorites" element={<RequireAuth><Favorites /></RequireAuth>} />
-        <Route path="/chats" element={<RequireAuth><Chat /></RequireAuth>} />
-        <Route path="/chats/:chatId" element={<RequireAuth><Chat /></RequireAuth>} />
-        <Route path="/moderation" element={<RequireAuth><Moderation /></RequireAuth>} />
-        <Route path="*" element={<main className="container page-section"><h1>Page not found</h1><Link to="/">Browse vehicles</Link></main>} />
-      </Routes>
-      </Suspense>
+            {/* Privadas: tocan datos de la cuenta, asi que exigen sesion. */}
+            <Route path="/new-product" element={<RequireAuth><NewProduct /></RequireAuth>} />
+            <Route path="/product/:id/edit" element={<RequireAuth><NewProduct /></RequireAuth>} />
+            <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+            <Route path="/favorites" element={<RequireAuth><Favorites /></RequireAuth>} />
+            <Route path="/chats" element={<RequireAuth><Chat /></RequireAuth>} />
+            <Route path="/chats/:chatId" element={<RequireAuth><Chat /></RequireAuth>} />
+            <Route path="/moderation" element={<RequireAuth><Moderation /></RequireAuth>} />
+            <Route path="*" element={<main className="container page-section"><h1>Page not found</h1><Link to="/">Browse vehicles</Link></main>} />
+          </Routes>
+        </Suspense>
 
-      {/* Panel de desarrollo. Devuelve null salvo en local con
-          VITE_DEV_LOGIN=true, y no llega al paquete de produccion. */}
-      <DevToolbar />
+        {/* Panel de desarrollo. Devuelve null salvo en local con
+            VITE_DEV_LOGIN=true, y no llega al paquete de produccion. */}
+        <DevToolbar />
+      </CookieConsent>
     </BrowserRouter>
   )
 }
