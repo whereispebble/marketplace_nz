@@ -217,8 +217,20 @@ test('database isolation, conversation integrity and atomic image updates', asyn
 
  await t.test('moderation accepts reports, keeps cases private, and tracks resolution', async () => {
    const moderation = await readFile(new URL('../supabase/2026-12-01-support-moderation.sql', import.meta.url), 'utf8')
+   await db.exec(`
+     alter table public.user_reports drop column status;
+     alter table public.user_reports add column resolved boolean not null default false;
+   `)
+   const legacy = await db.query(`insert into public.user_reports (reporter_id, reported_user_id, reason, resolved)
+     values ($1,$2,'Legacy open',false), ($1,$2,'Legacy resolved',true) returning id`, [A, B])
    await db.exec(moderation)
+   const statuses = await db.query('select status from public.user_reports where id = any($1::uuid[]) order by reason', [legacy.rows.map(row => row.id)])
+   assert.deepEqual(statuses.rows, [{ status: 'open' }, { status: 'resolved' }])
+   await db.query("update public.user_reports set status = 'reviewing' where id = $1", [legacy.rows[0].id])
    await db.exec(moderation)
+   const preserved = await db.query('select status from public.user_reports where id = $1', [legacy.rows[0].id])
+   assert.equal(preserved.rows[0].status, 'reviewing')
+   await db.query('delete from public.user_reports where id = any($1::uuid[])', [legacy.rows.map(row => row.id)])
    await db.query('insert into public.moderation_members(user_id) values ($1)', [C])
 
    const submit = (type, id, reason) => db.query(

@@ -4,9 +4,29 @@ begin;
 -- Keep the listing reference if a listing is taken down during review.
 alter table public.user_reports
   add column if not exists listing_id uuid,
+  add column if not exists status text,
   add column if not exists reviewed_at timestamptz,
   add column if not exists reviewed_by uuid references auth.users(id) on delete set null,
   add column if not exists resolution_note text;
+
+-- Some deployed databases use a boolean resolved flag instead of status.
+-- Backfill only rows without a status so reruns preserve moderation decisions.
+do $legacy_report_status$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'user_reports'
+      and column_name = 'resolved' and data_type = 'boolean'
+  ) then
+    update public.user_reports
+    set status = case when resolved then 'resolved' else 'open' end
+    where status is null;
+  else
+    update public.user_reports set status = 'open' where status is null;
+  end if;
+end;
+$legacy_report_status$;
+alter table public.user_reports alter column status set default 'open';
 
 alter table public.user_reports enable row level security;
 revoke all on public.user_reports from public, anon, authenticated;
