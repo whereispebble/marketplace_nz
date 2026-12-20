@@ -12,7 +12,7 @@
 
 import { Navigate, useLocation } from 'react-router-dom'
 import { useSession } from '../services/session'
-import LoadingScreen from './LoadingScreen'
+import PageSkeleton from './PageSkeleton'
 
 /**
  * @param {{children: React.ReactNode}} props pagina que se quiere proteger
@@ -24,7 +24,7 @@ export default function RequireAuth({ children }) {
   // Mientras se comprueba la sesion no se decide nada: redirigir aqui echaria
   // fuera a un usuario identificado cada vez que recarga la pagina.
   if (loading) {
-    return <LoadingScreen fullPage label="Checking your session" />
+    return <PageSkeleton />
   }
 
   if (!user) {

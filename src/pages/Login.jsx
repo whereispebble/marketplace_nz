@@ -1,9 +1,8 @@
 /**
  * Pagina de inicio de sesion.
  *
- * La contrasena no se guarda ni se procesa aqui: se manda por HTTPS a Supabase
- * Auth, que la compara contra su hash bcrypt y devuelve un token. Esta pagina
- * nunca ve ni almacena credenciales.
+ * Supabase Auth comprueba la contrasena y crea la sesion, tanto para el acceso
+ * por correo como para el acceso por nombre de usuario.
  */
 
 import { useEffect, useState } from 'react'
@@ -11,16 +10,19 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FaGoogle } from 'react-icons/fa'
 import { FiArrowRight, FiEye, FiEyeOff, FiLock, FiMail } from 'react-icons/fi'
 import { getAuthErrorMessage, supabase } from '../services/supabase'
+import { signInWithIdentifier } from '../services/passwordSignIn'
 import { getAuthRedirectUrl, hasAuthLinkError, getLoginDestination, rememberLoginDestination, clearLoginDestination } from '../services/authRedirects'
 import { useSession } from '../services/session'
 import Footer from '../components/Footer'
 import BrandLogo from '../components/BrandLogo'
+import LoadingScreen from '../components/LoadingScreen'
+import { markHomeIntroSeen } from '../services/homeIntro'
 
 export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, loading: sessionLoading } = useSession()
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -35,21 +37,20 @@ export default function Login() {
    */
   useEffect(() => {
     if (sessionLoading || !user) return
+    markHomeIntroSeen()
     clearLoginDestination(window.sessionStorage)
     navigate(destination, { replace: true })
   }, [user, sessionLoading, navigate, destination])
 
-  /**
-   * Identifica al usuario con email y contrasena.
-   * Los errores de Supabase se traducen a un mensaje legible sin revelar si el
-   * correo existe o no, para no dar pistas a quien pruebe cuentas ajenas.
-   */
-  const handleLogin = async () => {
-    if (!email || !password) { setError('Please fill in all fields'); return }
+  const handleLogin = async event => {
+    event.preventDefault()
+    const nameOrEmail = identifier.trim()
+    if (loading) return
+    if (!nameOrEmail || !password) { setError('Please fill in all fields'); return }
     setLoading(true)
     setError('')
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const { error } = await signInWithIdentifier(supabase, nameOrEmail, password)
       if (error) {
         setError(getAuthErrorMessage(error))
         setLoading(false)
@@ -61,6 +62,7 @@ export default function Login() {
       return
     }
     clearLoginDestination(window.sessionStorage)
+    markHomeIntroSeen()
     navigate(destination, { replace: true })
   }
 
@@ -83,6 +85,8 @@ export default function Login() {
     }
   }
 
+  if (loading) return <LoadingScreen label="Signing in to RoadMarket" />
+
   return (
     <div className="login-photo-shell">
     <main className="form-shell">
@@ -104,12 +108,12 @@ export default function Login() {
           Continue with Google
         </button>
 
-        <div className="auth-divider"><span>or sign in with email</span></div>
+        <div className="auth-divider"><span>or sign in with a password</span></div>
 
-        <div className="form-grid">
+        <form className="form-grid" onSubmit={handleLogin}>
           <label className="field-group">
-            <span>Email</span>
-            <input className="field" type="email" placeholder="you@email.com" value={email} onChange={event => setEmail(event.target.value)} />
+            <span>Username or email</span>
+            <input className="field" type="text" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={identifier} onChange={event => setIdentifier(event.target.value)} />
           </label>
           <label className="field-group">
             <span>Password</span>
@@ -117,10 +121,11 @@ export default function Login() {
               <input
                 className="field"
                 type={showPassword ? 'text' : 'password'}
+                name="password"
+                autoComplete="current-password"
                 placeholder="Password"
                 value={password}
                 onChange={event => setPassword(event.target.value)}
-                onKeyDown={event => event.key === 'Enter' && handleLogin()}
               />
               <button
                 className="password-toggle"
@@ -132,11 +137,11 @@ export default function Login() {
               </button>
             </div>
           </label>
-          <button className="btn btn-primary btn-full" type="button" disabled={loading} onClick={handleLogin}>
+          <button className="btn btn-primary btn-full" type="submit" disabled={loading}>
             {loading ? 'Signing in...' : 'Sign in'}
             {loading ? null : <FiArrowRight />}
           </button>
-        </div>
+        </form>
 
         <div className="stats-grid login-trust">
           <div className="stat-box"><FiMail /><span>Email access</span></div>

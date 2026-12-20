@@ -17,7 +17,7 @@ import { FiArrowLeft, FiArrowRight, FiCamera, FiCheck, FiChevronDown, FiMove, Fi
 import { supabase } from '../services/supabase'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import LoadingScreen from '../components/LoadingScreen'
+import { FormSkeleton } from '../components/Skeletons'
 import ProductCard from '../components/ProductCard'
 import ProductPrice from '../components/ProductPrice'
 import LocationField from '../components/LocationField'
@@ -77,9 +77,13 @@ function fieldErrorClass(errors, field) {
 }
 
 export default function NewProduct() {
+  const { id: editingId } = useParams()
+  return <NewProductContent key={editingId || 'new'} editingId={editingId} />
+}
+
+function NewProductContent({ editingId }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { id: editingId } = useParams()
   const isEditing = Boolean(editingId)
   const [locating, setLocating] = useState(false)
   const locationRequest = useRef(0)
@@ -616,9 +620,14 @@ export default function NewProduct() {
 
   if (loadingListing) {
     return (
-      <div className="app-shell">
+      <div className="app-shell photo-shell sell-shell">
+        <div className="photo-background" style={{ backgroundImage: `url(${sellBackground})` }} aria-hidden="true" />
         <Navbar compact />
-        <LoadingScreen fullPage label="Loading listing" />
+        <main className="container page-section" style={{ maxWidth: 980 }}>
+          <div className="section-header"><h1 className="page-title">Edit listing</h1></div>
+          <div className="panel panel-pad"><FormSkeleton label="Loading listing" /></div>
+        </main>
+        <Footer />
       </div>
     )
   }

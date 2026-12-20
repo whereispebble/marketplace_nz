@@ -12,7 +12,7 @@ import { FiArrowLeft, FiArrowRight, FiCheck, FiFile, FiImage, FiMessageSquare, F
 import { supabase } from '../services/supabase'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import LoadingScreen from '../components/LoadingScreen'
+import { ConversationSkeleton, InboxSkeleton, MessagesSkeleton, Skeleton } from '../components/Skeletons'
 import MessageSuggestions from '../components/MessageSuggestions'
 import { loadMockVehicles, saveDevListing } from '../services/devData'
 import { isDevSessionActive } from '../services/devAuth'
@@ -90,10 +90,11 @@ export default function Chat() {
   const [searchParams] = useSearchParams()
   const requestedProductId = searchParams.get('productId')
   const requestedSellerId = searchParams.get('sellerId')
+  const inboxKey = JSON.stringify([chatId, requestedProductId, requestedSellerId])
 
   const [chats, setChats] = useState([])
-  const [chatsLoading, setChatsLoading] = useState(true)
-  const [messages, setMessages] = useState([])
+  const [loadedInboxKey, setLoadedInboxKey] = useState(null)
+  const [thread, setThread] = useState(null)
   const [selectedChatId, setSelectedChatId] = useState(null)
   const [mobileChatOpen, setMobileChatOpen] = useState(Boolean(chatId))
   const [messageDrafts, setMessageDrafts] = useState({})
@@ -102,7 +103,7 @@ export default function Chat() {
   const [attachmentUrls, setAttachmentUrls] = useState({})
   const [attachmentCache] = useState(() => createAttachmentUrlCache(supabase))
   const [messageError, setMessageError] = useState('')
-  const [chatReviews, setChatReviews] = useState([])
+  const [reviewsByChat, setReviewsByChat] = useState({})
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
   const [reviewBusy, setReviewBusy] = useState(false)
@@ -114,13 +115,21 @@ export default function Chat() {
   const [offers, setOffers] = useState({})
   const [currentUser, setCurrentUser] = useState(null)
   const messagesRef = useRef(null)
-  const selectedChat = chats.find(chat => chat.id === selectedChatId) || chats[0] || null
+  const chatsLoading = inboxKey !== loadedInboxKey
+  const selectedChat = chatsLoading ? null : chats.find(chat => chat.id === selectedChatId) || chats[0] || null
   const activeChatId = selectedChat?.id
+  const devMode = isDevSessionActive()
+  const currentThread = thread?.chatId === activeChatId ? thread : null
+  const messages = currentThread?.messages || (devMode ? MOCK_MESSAGES : [])
+  const messagesLoading = !devMode && !currentThread
+  const messagesReady = devMode || Array.isArray(currentThread?.messages)
+  const chatReviews = reviewsByChat[activeChatId]
   const draft = messageDrafts[activeChatId]
   const newMessage = draft?.content ?? ''
   const attachment = draft?.attachment ?? null
   useEffect(() => { activeChatRef.current = activeChatId }, [activeChatId])
   const selectedOffer = selectedChat ? offers[selectedChat.id] : null
+  const offerReady = devMode || selectedOffer !== undefined
   const agreedPrice = selectedOffer?.status === 'accepted' ? selectedOffer.amount : selectedChat?.product?.price
   const sellerUserId = selectedChat?.product?.user_id || selectedChat?.product?.seller_id || selectedChat?.sellerId
   const isSeller = Boolean(currentUser?.id && sellerUserId && String(currentUser.id) === String(sellerUserId))
@@ -170,23 +179,21 @@ export default function Chat() {
     }
 
     async function loadChats() {
-      setChatsLoading(true)
       if (isDevSessionActive()) {
         const mockChats = await buildMockChats()
         if (ignore) return
         setChats(mockChats)
-        setMessages(MOCK_MESSAGES)
         const requested = requestedProductId
           ? mockChats.find(chat => String(chat.product?.id) === requestedProductId)
           : mockChats.find(chat => String(chat.id) === chatId || String(chat.sellerId) === chatId || String(chat.product?.id) === chatId)
         setSelectedChatId(requested?.id || mockChats[0]?.id || null)
         setMobileChatOpen(Boolean(chatId || requestedProductId))
-        setChatsLoading(false)
+        setLoadedInboxKey(inboxKey)
         return
       }
       const { data: { user } } = await supabase.auth.getUser()
       if (ignore) return
-      if (!user) { setChatsLoading(false); return }
+      if (!user) { setChats([]); setLoadedInboxKey(inboxKey); return }
       let requested = chatId
       if (requestedProductId) {
         if (!isUuid(requestedProductId) || (requestedSellerId && !isUuid(requestedSellerId))) throw new Error('Invalid conversation link.')
@@ -202,7 +209,7 @@ export default function Chat() {
       setChats(realChats)
       setSelectedChatId(requested || realChats[0]?.id || null)
       setMobileChatOpen(Boolean(requested))
-      setChatsLoading(false)
+      setLoadedInboxKey(inboxKey)
       userId = user.id
       timer = setTimeout(refreshInbox, 10000)
     }
@@ -210,7 +217,7 @@ export default function Chat() {
     loadChats().catch(() => {
       if (!ignore) {
         setChats([])
-        setChatsLoading(false)
+        setLoadedInboxKey(inboxKey)
         setChatError('Could not open conversations. Please reload to try again.')
       }
     })
@@ -224,7 +231,7 @@ export default function Chat() {
       window.removeEventListener('focus', refreshInbox)
       document.removeEventListener('visibilitychange', refreshInbox)
     }
-  }, [chatId, requestedProductId, requestedSellerId])
+  }, [chatId, inboxKey, requestedProductId, requestedSellerId])
 
   useEffect(() => {
     if (!activeChatId || isDevSessionActive() || !currentUser || !isUuid(activeChatId)) return
@@ -237,7 +244,7 @@ export default function Chat() {
       try {
         const nextMessages = await loadConversationMessages(supabase, activeChatId)
         if (ignore) return
-        setMessages(nextMessages)
+        setThread({ chatId: activeChatId, messages: nextMessages })
         setMessageError('')
         const unreadIds = conversationIsVisible()
           ? nextMessages.filter(message => message.sender_id !== currentUser.id && !message.read_at).map(message => message.id)
@@ -260,7 +267,10 @@ export default function Chat() {
         const signed = await signing
         if (!ignore) setAttachmentUrls(Object.fromEntries(signed))
       } catch {
-        if (!ignore) setMessageError('Messages could not refresh. Reconnecting…')
+        if (!ignore) {
+          setThread(current => current?.chatId === activeChatId ? current : { chatId: activeChatId, messages: null })
+          setMessageError('Messages could not refresh. Reconnecting…')
+        }
       }
     }
 
@@ -274,7 +284,9 @@ export default function Chat() {
       if (offer.status === 'fulfilled' && !offer.value.error) {
         setOffers(current => ({ ...current, [activeChatId]: offer.value.data?.[0] || null }))
       }
-      if (review.status === 'fulfilled' && !review.value.error) setChatReviews(review.value.data || [])
+      if (review.status === 'fulfilled' && !review.value.error) {
+        setReviewsByChat(current => ({ ...current, [activeChatId]: review.value.data || [] }))
+      }
       if (sale.status === 'fulfilled' && !sale.value.error) {
         setChats(current => current.map(chat => chat.id === activeChatId
           ? { ...chat, sold_at: sale.value.data?.sold_at || null }
@@ -293,9 +305,6 @@ export default function Chat() {
         if (!ignore) timer = setTimeout(refresh, 4000)
       }
     }
-    // Do not display messages from the previous conversation while loading.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMessages([])
     refresh()
     window.addEventListener('focus', refresh)
     window.addEventListener('resize', refresh)
@@ -357,7 +366,11 @@ export default function Chat() {
       }
       notifyMessagesChanged()
       if (activeChatRef.current === targetId) {
-        setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message])
+        setThread(current => {
+          const previous = current?.chatId === targetId ? current.messages || [] : devMode ? MOCK_MESSAGES : []
+          if (previous.some(item => item.id === message.id)) return current
+          return { chatId: targetId, messages: [...previous, message] }
+        })
       }
       setMessageDrafts(current => {
         const next = { ...current }
@@ -404,7 +417,10 @@ export default function Chat() {
     const payload = { chat_id: selectedChat.id, product_id: selectedChat.product.id, reviewer_id: currentUser.id, reviewed_user_id: selectedChat.otherUserId, rating: reviewRating, comment: reviewComment.trim() || null }
     const { data, error } = await supabase.from('reviews').insert(payload).select().single()
     if (error) setChatError('Could not publish your review.')
-    else { setChatReviews(current => [...current, data]); setReviewComment('') }
+    else {
+      setReviewsByChat(current => ({ ...current, [payload.chat_id]: [...(current[payload.chat_id] || []), data] }))
+      setReviewComment('')
+    }
     setReviewBusy(false)
   }
 
@@ -449,10 +465,6 @@ export default function Chat() {
     }))
   }
 
-  if (chatsLoading) {
-    return <LoadingScreen fullPage label="Loading messages" />
-  }
-
   return (
     <div className="app-shell">
       <Navbar compact />
@@ -460,7 +472,7 @@ export default function Chat() {
       <main className="container page-section">
         {chatError && <p role="alert" className="form-error">{chatError}</p>}
         {messageError && <p role="status">{messageError}</p>}
-        <section className={`chat-layout ${mobileChatOpen ? 'is-chat-open' : ''}`}>
+        <section className={`chat-layout ${(chatsLoading ? chatId || requestedProductId : mobileChatOpen) ? 'is-chat-open' : ''}`}>
           <aside className="panel chat-list">
             <div className="panel-pad" style={{ borderBottom: '1px solid var(--line)' }}>
               <h1 className="section-title" style={{ fontSize: '1.35rem' }}>Inbox</h1>
@@ -468,7 +480,7 @@ export default function Chat() {
             </div>
 
             <div className="chat-list-scroll">
-              {chats.map(chat => (
+              {chatsLoading ? <InboxSkeleton /> : chats.map(chat => (
                 <button
                   className={`chat-item ${selectedChat?.id === chat.id ? 'is-active' : ''}`}
                   key={chat.id}
@@ -498,7 +510,8 @@ export default function Chat() {
           </aside>
 
           <section className="panel chat-main">
-            {!selectedChat && (
+            {chatsLoading && <ConversationSkeleton />}
+            {!chatsLoading && !selectedChat && (
               <div className="empty-state">
                 <div>
                   <FiMessageSquare size={42} />
@@ -539,7 +552,7 @@ export default function Chat() {
                   {selectedChat.product && <Link to={`/product/${selectedChat.product.id}`} className="btn btn-secondary chat-view-listing">View listing<FiArrowRight /></Link>}
                   {isSeller && selectedChat.product && !selectedChat.sold_at && <button className="btn btn-ghost chat-mark-sold" type="button" onClick={handleMarkSold}><FiCheck />Mark as sold</button>}
                   {selectedChat.sold_at && <span className="sale-complete-label"><FiCheck />Sale completed</span>}
-                  {selectedChat.product && !isSeller && (
+                  {selectedChat.product && !isSeller && offerReady && (
                     <div className="offer-inline" aria-label="Make an offer">
                       <input
                         className="field"
@@ -562,7 +575,8 @@ export default function Chat() {
 
             {selectedChat && (
             <div className="messages" ref={messagesRef}>
-              {messages.length === 0 && (
+              {messagesLoading && <MessagesSkeleton />}
+              {messagesReady && messages.length === 0 && (
                 <p className="chat-empty">Say hi to {selectedChat.other_user}. Your messages are private to this conversation.</p>
               )}
               {messages.map((message, index) => {
@@ -576,7 +590,7 @@ export default function Chat() {
                       <div className="bubble">
                         <span className="message-content">{message.content}</span>
                         {(message.attachment_path || message.attachment_url) && (
-                          !attachmentUrl ? <span className="message-file" role="status"><FiFile />Loading attachment…</span>
+                          !attachmentUrl ? <span className="message-file" role="status"><span className="sr-only">Loading attachment</span><Skeleton className="skeleton-attachment" /></span>
                             : message.attachment_type?.startsWith('image/')
                               ? <a className="message-image" href={attachmentUrl} target="_blank" rel="noreferrer"><img src={attachmentUrl} alt={message.attachment_name || 'Shared image'} /></a>
                               : <a className="message-file" href={attachmentUrl} target="_blank" rel="noreferrer"><FiFile />{message.attachment_name || 'Document'}</a>
@@ -624,7 +638,7 @@ export default function Chat() {
                   </div>
                 </div>
               )}
-              {selectedChat.sold_at && currentUser && selectedChat.product && (
+              {selectedChat.sold_at && currentUser && selectedChat.product && chatReviews && (
                 <div className="sale-review-card">
                   {chatReviews.some(review => review.reviewer_id === currentUser.id) ? (
                     <p><FiCheck /> Your review has been published.</p>
@@ -643,7 +657,8 @@ export default function Chat() {
             </div>
             )}
 
-            {selectedChat && (
+            {selectedChat && messagesLoading && <div className="chat-composer" aria-hidden="true"><Skeleton className="skeleton-field" /></div>}
+            {selectedChat && messagesReady && (
               <div className="chat-composer">
                 {!newMessage.trim() && !sending && (currentUser || isDevSessionActive()) && (
                   <MessageSuggestions

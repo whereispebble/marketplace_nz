@@ -245,15 +245,20 @@
   white-space: pre-wrap;
 }
 
+.profile-email-settings {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
 .profile-account-email {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
   margin: 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
   font-size: 0.84rem;
-  overflow-wrap: anywhere;
 }
 
 .profile-account-email dt {
@@ -264,6 +269,14 @@
 .profile-account-email dd {
   margin: 0;
   color: var(--muted);
+}
+
+.profile-email-form {
+  max-width: 460px;
+}
+
+.profile-email-form .btn {
+  justify-self: start;
 }
 
 @media (max-width: 640px) {

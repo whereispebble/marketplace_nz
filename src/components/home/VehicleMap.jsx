@@ -12,6 +12,7 @@ import { hasNzCoordinates, NZ_BOUNDS, NZ_CENTER } from '../../services/mapViewpo
 import { loadMapModules } from '../../services/mapLoader'
 import { formatProductPrice, getDiscountedFromPrice } from '../../services/productPrice'
 import { VEHICLE_PLACEHOLDER } from '../../constants/branding'
+import { LoadingRegion, Skeleton } from '../Skeletons'
 
 import 'leaflet/dist/leaflet.css'
 let leaflet
@@ -32,6 +33,7 @@ export default function VehicleMap({ vehicles, focusPoint }) {
   const markerLayerRef = useRef(null)
   const [mapError, setMapError] = useState('')
   const [mapReady, setMapReady] = useState(false)
+  const [tilesReady, setTilesReady] = useState(false)
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
@@ -76,8 +78,10 @@ export default function VehicleMap({ vehicles, focusPoint }) {
         loadTimer = setTimeout(showError, 20000)
         basemap.on('error', showError)
         basemap.on('idle', () => {
+          if (ignore || !basemap.areTilesLoaded()) return
           clearTimeout(loadTimer)
-          if (!ignore && basemap.areTilesLoaded()) setMapError('')
+          setTilesReady(true)
+          setMapError('')
         })
         basemap.on('webglcontextlost', showError)
         resizeObserver = new ResizeObserver(() => map.invalidateSize())
@@ -193,10 +197,11 @@ export default function VehicleMap({ vehicles, focusPoint }) {
   return (
     <section className="map-layout">
       <div className="street-map panel">
-        <div className="street-map-canvas" ref={mapRef} aria-label="Interactive New Zealand vehicle map" />
+        <div className="street-map-canvas" ref={mapRef} aria-label="Interactive New Zealand vehicle map" inert={!tilesReady && !mapError} />
+        {!tilesReady && !mapError && <LoadingRegion label="Loading map" className="skeleton-map-layer"><Skeleton /></LoadingRegion>}
         {mapError && <div className="map-error" role="status">
           {mapError}
-          <button type="button" onClick={() => { setMapError(''); setRetry(value => value + 1) }}>Retry map</button>
+          <button type="button" onClick={() => { setMapError(''); setTilesReady(false); setRetry(value => value + 1) }}>Retry map</button>
         </div>}
       </div>
     </section>

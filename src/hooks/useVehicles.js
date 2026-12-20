@@ -14,12 +14,11 @@ import { loadMockVehicles } from '../services/devData'
 import { SOLD_LISTING_VISIBILITY_MS } from '../services/listingVisibility'
 
 /**
- * @returns {{vehicles: object[], loading: boolean, initialLoading: boolean, error: string}}
+ * @returns {{vehicles: object[], loading: boolean, error: string}}
  */
 export function useVehicles() {
   const [vehicles, setVehicles] = useState([])
   const [loading, setLoading] = useState(true)
-  const [initialLoading, setInitialLoading] = useState(true)
   const [error, setError] = useState('')
   // Cambia al entrar o salir de la sesion de prueba y fuerza recargar la lista,
   // porque con ella entran o salen los anuncios de ejemplo.
@@ -77,11 +76,9 @@ export function useVehicles() {
       setVehicles([])
       setError('Vehicles could not be loaded right now. Please reload to try again.')
       setLoading(false)
-    }).finally(() => {
-      if (!ignore) setInitialLoading(false)
     })
     return () => { ignore = true }
   }, [reloadToken])
 
-  return { vehicles, loading, initialLoading, error }
+  return { vehicles, loading, error }
 }

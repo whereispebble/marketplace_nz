@@ -28,6 +28,7 @@
 @import "./styles/specs.css";
 @import "./styles/publish.css";
 @import "./styles/profile-chat.css";
+@import "./styles/skeletons.css";
 
 /* Ajustes por tamano de pantalla comunes a varias secciones. */
 @import "./styles/responsive.css";

@@ -46,6 +46,8 @@ import { readHomeState, saveHomeState, useCookiePreference } from '../services/b
 import { supabase } from '../services/supabase'
 import { getSavedSearchesError, SAVED_SEARCHES_UNAVAILABLE } from '../services/savedSearches'
 import LoadingScreen from '../components/LoadingScreen'
+import { LoadingRegion, Skeleton, VehicleGridSkeleton } from '../components/Skeletons'
+import { hasSeenHomeIntro, markHomeIntroSeen } from '../services/homeIntro'
 
 const heroBrandImage = '/branding/moonwalk-hero-calm-sea-v4.webp'
 
@@ -65,16 +67,37 @@ function readSavedSearches(dev) {
 export default function Home() {
   const { user, loading } = useSession()
   const location = useLocation()
-  if (loading) return <LoadingScreen fullPage label="Loading marketplace" />
-  return <HomeContent key={`${user?.id || 'guest'}:${location.state?.resetHome ? location.key : ''}`} user={user} />
+  const listings = useVehicles()
+  const [showIntro, setShowIntro] = useState(() => !hasSeenHomeIntro())
+
+  useEffect(() => {
+    if (!showIntro) return
+    markHomeIntroSeen()
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400
+    const timer = setTimeout(() => setShowIntro(false), delay)
+    return () => clearTimeout(timer)
+  }, [showIntro])
+
+  if (showIntro) return <LoadingScreen label="Loading marketplace" />
+  if (loading) {
+    return (
+      <div className="app-shell">
+        <Navbar />
+        <LoadingRegion label="Preparing the marketplace"><Skeleton className="home-loading-hero" /></LoadingRegion>
+        <main className="container page-section home-loading-results"><VehicleGridSkeleton /></main>
+        <Footer />
+      </div>
+    )
+  }
+  return <HomeContent key={`${user?.id || 'guest'}:${location.state?.resetHome ? location.key : ''}`} user={user} listings={listings} />
 }
 
-function HomeContent({ user }) {
+function HomeContent({ user, listings }) {
   const scope = user?.id || 'guest'
   const cookiePreference = useCookiePreference()
   const restoredHomeState = useMemo(() => readHomeState(scope), [scope])
   // Anuncios visibles y estado de carga: lo resuelve el hook.
-  const { vehicles, loading, initialLoading, error: vehiclesError } = useVehicles()
+  const { vehicles, loading, error: vehiclesError } = listings
   const [isSearching, startSearch] = useTransition()
   const resultsRef = useRef(null)
   const restoredDraft = { ...DEFAULT_FILTERS, ...(restoredHomeState.draftFilters || {}) }
@@ -728,8 +751,6 @@ function HomeContent({ user }) {
     onRemoveSaved: removeSavedSearch,
   }
 
-  if (initialLoading) return <LoadingScreen fullPage label="Loading marketplace" />
-
   return (
     <div className={`app-shell ${hasSearched ? 'has-searched' : 'is-pre-search'}`}>
       <Navbar />
@@ -755,7 +776,7 @@ function HomeContent({ user }) {
         />
 
         <ResultsHeader
-          total={filtered.length}
+          total={loading || isSearching || vehiclesError ? null : filtered.length}
           sortBy={sortBy}
           viewMode={viewMode}
           onSortChange={setSortBy}

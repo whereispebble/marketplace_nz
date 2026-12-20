@@ -1,0 +1,59 @@
+.skeleton {
+  position: relative;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #e6ebe7;
+}
+
+.skeleton::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 10%, rgba(255, 255, 255, 0.72) 48%, transparent 85%);
+  content: '';
+  transform: translateX(-100%);
+  animation: roadmarket-shimmer 1.65s ease-in-out infinite;
+}
+
+@keyframes roadmarket-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+
+.skeleton-stack { display: grid; gap: 12px; align-content: start; }
+.skeleton-line { height: 12px; }
+.skeleton-title { height: 25px; }
+.skeleton-price { width: 38%; height: 21px; }
+.skeleton-wide { width: 83%; }
+.skeleton-medium { width: 58%; }
+.skeleton-short { width: 35%; }
+.skeleton-field, .skeleton-fields > .skeleton { height: 44px; border-radius: 12px; }
+.skeleton-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.vehicle-skeleton { pointer-events: none; }
+.skeleton-vehicle-photo { aspect-ratio: 8 / 5; border-radius: 0; }
+.vehicle-skeleton-copy { padding: 14px; }
+.skeleton-detail-photo { aspect-ratio: 8 / 5; border-radius: 20px; }
+.skeleton-detail-summary { margin-top: 16px; }
+.skeleton-map { min-height: clamp(320px, 60vh, 550px); border-radius: 18px; }
+.skeleton-map-layer { position: absolute; inset: 0; z-index: 1100; }
+.skeleton-map-layer > div, .skeleton-map-layer .skeleton { height: 100%; }
+
+.profile-page { max-width: 960px; }
+.skeleton-profile-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.skeleton-profile-avatar { width: 82px; height: 82px; border-radius: 24px; }
+.inbox-skeleton { cursor: default; }
+.skeleton-chat-avatar { width: 50px; height: 50px; border-radius: 16px; }
+.skeleton-time { width: 28px; }
+.skeleton-stat { width: 26px; margin: 8px auto; }
+.skeleton-attachment { width: 120px; height: 30px; }
+.skeleton-bubbles > .skeleton { width: min(64%, 280px); height: 44px; border-radius: 16px; }
+.skeleton-bubbles > .skeleton:nth-child(even) { justify-self: end; width: min(49%, 220px); background: #dcece3; }
+.skeleton-bubbles > .skeleton:last-child { height: 35px; }
+
+.home-loading-hero { min-height: clamp(240px, 38vh, 440px); border-radius: 0; }
+.home-loading-results { padding-top: 24px; }

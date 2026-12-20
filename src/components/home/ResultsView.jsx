@@ -8,7 +8,7 @@ import { FiArrowRight, FiSearch } from 'react-icons/fi'
 import ProductCard from '../ProductCard'
 import PaginationBar from './PaginationBar'
 import VehicleMap from './VehicleMap'
-import LoadingScreen from '../LoadingScreen'
+import { LoadingRegion, Skeleton, VehicleGridSkeleton } from '../Skeletons'
 
 /**
  * @param {object} props
@@ -39,7 +39,9 @@ export default function ResultsView({
   if (loading) {
     return (
       <div className="search-results-main">
-        <LoadingScreen label="Loading vehicles" />
+        {viewMode === 'map'
+          ? <LoadingRegion label="Loading map results"><Skeleton className="skeleton-map" /></LoadingRegion>
+          : <VehicleGridSkeleton />}
       </div>
     )
   }

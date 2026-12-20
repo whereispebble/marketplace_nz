@@ -1,4 +1,4 @@
-/* Available before React so the logo and colours match the initial splash. */
+/* Available before React so the initial background matches the brand. */
 :root {
   --brand-green: #087044;
   --brand-pine: #102a24;
@@ -7,6 +7,7 @@
 
 body {
   margin: 0;
+  background: var(--brand-paper);
 }
 
 .brand-logo {
@@ -19,30 +20,22 @@ body {
   display: block;
 }
 
-/* Shared by the initial HTML and React loading states. */
 .brand-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
   display: grid;
-  min-height: 260px;
   place-items: center;
-}
-
-.brand-loader-full {
-  min-height: 100vh;
-  min-height: 100dvh;
   background: var(--brand-paper);
 }
 
 .brand-loader-logo {
-  width: min(70vw, 216px);
+  width: min(80vw, 320px);
 }
 
 .brand-loader-logo img {
   width: 100%;
   height: auto;
-}
-
-.brand-loader-full .brand-loader-logo {
-  width: min(80vw, 320px);
 }
 
 .brand-loader-label {
@@ -58,7 +51,7 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   .brand-loader-logo {
-    animation: brand-reveal 540ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    animation: brand-reveal 400ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
   }
 
   @keyframes brand-reveal {

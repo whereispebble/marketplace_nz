@@ -12,7 +12,7 @@ import { BrowserRouter, Routes, Route, useLocation, useNavigate, Link } from 're
 import RequireAuth from './components/RequireAuth'
 import CookieConsent from './components/CookieConsent'
 import DevToolbar from './components/DevToolbar'
-import LoadingScreen from './components/LoadingScreen'
+import PageSkeleton from './components/PageSkeleton'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import { supabase } from './services/supabase'
@@ -34,7 +34,7 @@ function App() {
       <CookieConsent>
         <ScrollToTop />
         <PasswordRecoveryRedirect />
-        <Suspense fallback={<LoadingScreen fullPage label="Loading page" />}>
+        <RouteLoadingBoundary>
           <Routes>
             {/* Portada publica: se puede explorar y abrir anuncios sin cuenta. */}
             <Route path="/" element={<Home />} />
@@ -62,7 +62,7 @@ function App() {
             <Route path="/moderation" element={<RequireAuth><Moderation /></RequireAuth>} />
             <Route path="*" element={<main className="container page-section"><h1>Page not found</h1><Link to="/">Browse vehicles</Link></main>} />
           </Routes>
-        </Suspense>
+        </RouteLoadingBoundary>
 
         {/* Panel de desarrollo. Devuelve null salvo en local con
             VITE_DEV_LOGIN=true, y no llega al paquete de produccion. */}
@@ -70,6 +70,12 @@ function App() {
       </CookieConsent>
     </BrowserRouter>
   )
+}
+
+function RouteLoadingBoundary({ children }) {
+  const { pathname } = useLocation()
+  const section = pathname.endsWith('/edit') ? 'listing-editor' : pathname.split('/')[1]
+  return <Suspense key={section} fallback={<PageSkeleton />}>{children}</Suspense>
 }
 
 function PasswordRecoveryRedirect() {

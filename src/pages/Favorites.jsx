@@ -11,7 +11,7 @@ import { FiHeart } from 'react-icons/fi'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import ProductCard from '../components/ProductCard'
-import LoadingScreen from '../components/LoadingScreen'
+import { VehicleGridSkeleton } from '../components/Skeletons'
 import { FAVORITES_UPDATED_EVENT, getFavoriteProducts } from '../services/favorites'
 
 export default function Favorites() {
@@ -21,26 +21,29 @@ export default function Favorites() {
 
   useEffect(() => {
     let ignore = false
+    let revision = 0
 
     async function loadFavorites() {
+      const request = ++revision
       setLoading(true)
-      const savedProducts = await getFavoriteProducts()
-      if (!ignore) setFavorites(savedProducts)
-      if (!ignore) setLoading(false)
+      setError('')
+      try {
+        const savedProducts = await getFavoriteProducts()
+        if (!ignore && request === revision) setFavorites(savedProducts)
+      } catch {
+        if (!ignore && request === revision) setError('Could not load saved vehicles. Please try again.')
+      } finally {
+        if (!ignore && request === revision) setLoading(false)
+      }
     }
 
-    const refresh = () => loadFavorites().catch(() => { if (!ignore) { setError('Could not load saved vehicles. Please try again.'); setLoading(false) } })
-    refresh()
-    window.addEventListener(FAVORITES_UPDATED_EVENT, refresh)
+    loadFavorites()
+    window.addEventListener(FAVORITES_UPDATED_EVENT, loadFavorites)
     return () => {
-      window.removeEventListener(FAVORITES_UPDATED_EVENT, refresh)
+      window.removeEventListener(FAVORITES_UPDATED_EVENT, loadFavorites)
       ignore = true
     }
   }, [])
-
-  if (loading) {
-    return <LoadingScreen fullPage label="Loading saved vehicles" />
-  }
 
   return (
     <div className="app-shell">
@@ -53,10 +56,10 @@ export default function Favorites() {
             <h1 className="page-title">Saved vehicles</h1>
             <p className="section-subtitle">The rides you’ve got your eye on.</p>
           </div>
-          <span className="badge badge-accent"><FiHeart />{favorites.length}</span>
+          {!loading && !error && <span className="badge badge-accent"><FiHeart />{favorites.length}</span>}
         </div>
 
-        {favorites.length === 0 ? (
+        {loading ? <VehicleGridSkeleton label="Loading saved vehicles" /> : error ? null : favorites.length === 0 ? (
           <div className="empty-state panel">
             <div>
               <FiHeart size={44} />

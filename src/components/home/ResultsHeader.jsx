@@ -12,7 +12,7 @@ import { preloadMap } from '../../services/mapLoader'
 
 /**
  * @param {object} props
- * @param {number} props.total numero de anuncios que pasan los filtros
+ * @param {number|null} props.total numero de anuncios que pasan los filtros
  * @param {string} props.sortBy criterio de orden activo
  * @param {'grid'|'map'} props.viewMode vista actual
  * @param {React.RefObject} props.resultsRef ancla para desplazarse a los resultados
@@ -32,7 +32,7 @@ export default function ResultsHeader({
   return (
     <div className="section-header results-header" ref={resultsRef}>
       <div>
-        <h2 className="section-title">{total} vehicles</h2>
+        <h2 className="section-title">{total === null ? 'Vehicles' : `${total} vehicles`}</h2>
       </div>
 
       <SortMenu value={sortBy} options={SORT_OPTIONS} onChange={onSortChange} />

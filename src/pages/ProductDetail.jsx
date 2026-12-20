@@ -12,7 +12,8 @@ import { FiChevronLeft, FiChevronRight, FiEdit3, FiHeart, FiMapPin, FiMaximize2,
 import { supabase } from '../services/supabase'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import LoadingScreen from '../components/LoadingScreen'
+import PageSkeleton from '../components/PageSkeleton'
+import { InboxSkeleton } from '../components/Skeletons'
 import { VEHICLE_TYPES } from '../data/nzVehicleCatalog'
 import { findMockVehicle, loadMockVehicles } from '../services/devData'
 import { FAVORITES_UPDATED_EVENT, isFavorite, toggleFavorite } from '../services/favorites'
@@ -27,6 +28,10 @@ import ReportButton from '../components/ReportButton'
 
 export default function ProductDetail() {
   const { id } = useParams()
+  return <ProductDetailContent key={id} id={id} />
+}
+
+function ProductDetailContent({ id }) {
   const { user } = useSession()
   // El anuncio empieza vacio: se pinta cuando llega el de la base de datos.
   const [product, setProduct] = useState(null)
@@ -38,6 +43,7 @@ export default function ProductDetail() {
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [relatedProducts, setRelatedProducts] = useState([])
+  const [relatedLoading, setRelatedLoading] = useState(true)
   // Los anuncios reales usan user_id como propietario. seller_id solo existe
   // en algunos datos antiguos/mock.
   const sellerId = product?.user_id || product?.seller_id || product?.seller?.id || 'seller'
@@ -107,7 +113,9 @@ export default function ProductDetail() {
       setRelatedProducts(rankRelatedProducts(product, candidates))
     }
 
-    loadRelatedProducts().catch(() => { if (!ignore) setRelatedProducts([]) })
+    loadRelatedProducts()
+      .catch(() => { if (!ignore) setRelatedProducts([]) })
+      .finally(() => { if (!ignore) setRelatedLoading(false) })
     return () => { ignore = true }
   }, [product])
 
@@ -216,7 +224,7 @@ export default function ProductDetail() {
   const showImage = step => setSelectedImage(current => (current + step + images.length) % images.length)
 
   if (loading) {
-    return <LoadingScreen fullPage label="Loading vehicle" />
+    return <PageSkeleton />
   }
 
   // Anuncio inexistente, borrado, o que este visitante no puede ver. Se dice
@@ -397,10 +405,10 @@ export default function ProductDetail() {
               </div>
             </section>
 
-            {relatedProducts.length > 0 && (
+            {(relatedLoading || relatedProducts.length > 0) && (
               <section className="panel panel-pad related-listings">
                 <h2 className="section-title" style={{ fontSize: '1.2rem' }}>Related listings</h2>
-                <div className="related-listings-list">
+                {relatedLoading ? <InboxSkeleton label="Loading related listings" count={2} /> : <div className="related-listings-list">
                   {relatedProducts.map(item => (
                     <Link className="related-listing" to={`/product/${item.id}`} key={item.id}>
                       <img src={item.image || item.images?.[0] || VEHICLE_PLACEHOLDER} alt="" />
@@ -411,7 +419,7 @@ export default function ProductDetail() {
                       </span>
                     </Link>
                   ))}
-                </div>
+                </div>}
               </section>
             )}
 

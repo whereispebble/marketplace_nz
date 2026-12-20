@@ -56,6 +56,7 @@ function createMockSupabase() {
       resetPasswordForEmail: async () => ({ error: { message: 'Service unavailable.' } }),
       updateUser: async () => ({ error: { message: 'Service unavailable.' } }),
       signInWithPassword: async () => ({ data: null, error: { message: 'Supabase is not configured.' } }),
+      setSession: async () => ({ data: null, error: { message: 'Supabase is not configured.' } }),
       signUp: async () => ({ data: { user: null }, error: { message: 'Supabase is not configured.' } }),
       signInWithOAuth: async () => ({ data: null, error: { message: 'Supabase OAuth is not configured.' } }),
       getUser: async () => ({ data: { user: null }, error: null }),

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
+import { ListSkeleton } from '../components/Skeletons'
 import { MODERATION_UPDATED_EVENT } from '../hooks/useModerationAlerts'
 import { supabase } from '../services/supabase'
 import { isUuid } from '../services/validation'
@@ -74,7 +75,7 @@ export default function Moderation() {
                 maxLength={36} value={reference} onChange={event => setReference(event.target.value)} />
               <button className="btn btn-secondary" type="submit" disabled={!isUuid(reference.trim())}>Find case</button>
             </form>
-            {!current && <p role="status">Loading cases…</p>}
+            {!current && <ListSkeleton label="Loading cases" />}
             {current?.error && <p className="form-error" role="alert">Could not load cases. Please refresh to try again.</p>}
             {current && !current.error && rows.length === 0 && (
               <p>{caseId ? 'No case found with that reference.' : page ? 'No more cases on this page.' : closed ? 'No resolved cases.' : 'No cases to review.'}</p>

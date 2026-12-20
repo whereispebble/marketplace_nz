@@ -19,8 +19,10 @@ import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import ProductCard from '../components/ProductCard'
 import ReportButton from '../components/ReportButton'
-import LoadingScreen from '../components/LoadingScreen'
+import PageSkeleton from '../components/PageSkeleton'
+import { ListSkeleton, Skeleton, VehicleGridSkeleton } from '../components/Skeletons'
 import LocationField from '../components/LocationField'
+import ProfileEmailForm from '../components/ProfileEmailForm'
 import { getFavoriteProducts } from '../services/favorites'
 import { hasCompleteListing } from '../services/publicationSchema'
 import { PUBLIC_LISTING_STATUSES } from '../constants/listingStatus'
@@ -31,6 +33,7 @@ import { loadDevListings, saveDevListing } from '../services/devData'
 const EMPTY_PROFILE = {
   username: '',
   email: '',
+  pendingEmail: '',
   location: '',
   bio: '',
   avatar_url: null,
@@ -40,9 +43,12 @@ const EMPTY_PROFILE = {
 }
 
 export default function Profile() {
-  const navigate = useNavigate()
-  // sellerId solo llega en /profile/:sellerId, es decir en un perfil ajeno.
   const { sellerId } = useParams()
+  return <ProfileContent key={sellerId || 'own'} sellerId={sellerId} />
+}
+
+function ProfileContent({ sellerId }) {
+  const navigate = useNavigate()
   const isPublicProfile = Boolean(sellerId)
 
   // Datos del perfil que se esta mostrando y copia editable del formulario.
@@ -50,7 +56,11 @@ export default function Profile() {
   const [form, setForm] = useState(EMPTY_PROFILE)
   const [listings, setListings] = useState([])
   const [profileLoading, setProfileLoading] = useState(true)
+  const [listingsLoading, setListingsLoading] = useState(true)
+  const [reviewsLoading, setReviewsLoading] = useState(true)
   const [profileError, setProfileError] = useState('')
+  const [profileListingsError, setProfileListingsError] = useState('')
+  const [reviewsError, setReviewsError] = useState('')
   const [actionError, setActionError] = useState('')
   const [listingActionError, setListingActionError] = useState('')
 
@@ -63,7 +73,7 @@ export default function Profile() {
 
   // Guardados: solo se cargan en el perfil propio y nunca en uno ajeno.
   const [saved, setSaved] = useState([])
-  const [savedLoading, setSavedLoading] = useState(false)
+  const [savedLoading, setSavedLoading] = useState(true)
   const [reviews, setReviews] = useState([])
 
   // Cambio de la foto de perfil.
@@ -92,44 +102,47 @@ export default function Profile() {
   const profileSaveRequest = useRef(null)
   const updatingListings = useRef(new Set())
 
-  /**
-   * Carga el perfil que toca segun la ruta.
-   *
-   * Lo primero que hace es vaciar el estado anterior. Sin eso, al pasar del
-   * perfil de un vendedor al propio (por ejemplo pulsando "Profile" en el
-   * menu) se quedaban en pantalla los datos del vendedor mientras llegaban
-   * los nuevos, y con ellos aparecia la pestana de guardados: era el fallo
-   * que hacia parecer que se veian los favoritos de otra persona.
-   */
   useEffect(() => {
     let ignore = false
 
-    // Clear private state immediately when switching profile routes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProfile(EMPTY_PROFILE)
-    setForm(EMPTY_PROFILE)
-    setListings([])
-    setSaved([])
-    setReviews([])
-    setActiveTab('listings')
-    setEditing(false)
-    setSavingProfile(false)
-    setProfileError('')
-    setProfileLoading(true)
+    function loadProfileSections(profileId) {
+      async function loadListings() {
+        try {
+          let query = supabase.from('products').select('*').eq('user_id', profileId)
+          if (isPublicProfile) query = query.in('status', PUBLIC_LISTING_STATUSES)
+          const { data, error } = await query.order('created_at', { ascending: false })
+          if (error) throw error
+          if (!ignore) setListings(data || [])
+        } catch {
+          if (!ignore) setProfileListingsError('Could not load listings. Please try again.')
+        } finally {
+          if (!ignore) setListingsLoading(false)
+        }
+      }
+
+      async function loadReviews() {
+        try {
+          const { data: reviewRows, error } = await supabase.from('public_reviews').select('*')
+            .eq('reviewed_user_id', profileId).order('created_at', { ascending: false })
+          if (error) throw error
+          if (ignore || !reviewRows?.length) return
+          const reviewerIds = [...new Set(reviewRows.map(review => review.reviewer_id))]
+          const { data: reviewers } = await supabase.from('public_profiles').select('id,username,avatar_url').in('id', reviewerIds)
+          if (ignore) return
+          const byId = new Map((reviewers || []).map(reviewer => [String(reviewer.id), reviewer]))
+          setReviews(reviewRows.map(review => ({ ...review, reviewer: byId.get(String(review.reviewer_id)) })))
+        } catch {
+          if (!ignore) setReviewsError('Could not load reviews. Please try again.')
+        } finally {
+          if (!ignore) setReviewsLoading(false)
+        }
+      }
+
+      loadListings()
+      loadReviews()
+    }
 
     async function loadProfile() {
-      async function loadReviewsFor(profileId) {
-        const { data: reviewRows, error: reviewError } = await supabase
-          .from('public_reviews')
-          .select('*')
-          .eq('reviewed_user_id', profileId)
-          .order('created_at', { ascending: false })
-        if (reviewError || !reviewRows?.length) { setReviews([]); return }
-        const reviewerIds = [...new Set(reviewRows.map(review => review.reviewer_id))]
-        const { data: reviewers } = await supabase.from('public_profiles').select('id,username,avatar_url').in('id', reviewerIds)
-        const byId = new Map((reviewers || []).map(reviewer => [String(reviewer.id), reviewer]))
-        setReviews(reviewRows.map(review => ({ ...review, reviewer: byId.get(String(review.reviewer_id)) })))
-      }
       // --- Perfil ajeno: vista publica, sin email ni telefono --------------
       if (isPublicProfile && isDevSessionActive()) {
         const devListings = await loadDevListings()
@@ -151,6 +164,8 @@ export default function Profile() {
           setProfileError('This profile is not available.')
         }
         setProfileLoading(false)
+        setListingsLoading(false)
+        setReviewsLoading(false)
         return
       }
 
@@ -169,20 +184,9 @@ export default function Profile() {
           return
         }
 
-        // Solo los anuncios publicados. Los borradores del vendedor no se ven
-        // ni aqui ni consultando la API: la politica RLS tambien los filtra.
-        const { data: sellerListings } = await supabase
-          .from('products')
-          .select('*')
-          .eq('user_id', sellerId)
-          .in('status', PUBLIC_LISTING_STATUSES)
-          .order('created_at', { ascending: false })
-
-        if (ignore) return
         setProfile({ ...EMPTY_PROFILE, ...publicProfile })
-        setListings(sellerListings || [])
-        await loadReviewsFor(sellerId)
         setProfileLoading(false)
+        loadProfileSections(sellerId)
         return
       }
 
@@ -207,33 +211,25 @@ export default function Profile() {
         setProfile(DEV_PROFILE)
         setListings(devListings)
         setProfileLoading(false)
+        setListingsLoading(false)
+        setReviewsLoading(false)
         return
       }
 
       const { data: ownProfile, error: ownError } = await supabase
         .from('profiles')
-        .select('username, email, location, bio, avatar_url, rating, joined')
+        .select('username, location, bio, avatar_url, rating, joined')
         .eq('id', user.id)
         .maybeSingle()
 
       if (ignore) return
 
       if (ownError || !ownProfile) throw new Error('Profile unavailable')
-      // Si el perfil aun no existe se usa el correo de la sesion como base.
-      const resolvedProfile = { ...EMPTY_PROFILE, email: user.email || '', ...(ownProfile || {}) }
+      const resolvedProfile = { ...EMPTY_PROFILE, ...ownProfile, email: user.email || '', pendingEmail: user.new_email || '' }
       setProfile(resolvedProfile)
 
-      // Aqui si entran todos los estados: el dueno ve tambien sus borradores.
-      const { data: ownListings } = await supabase
-        .from('products')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-
-      if (ignore) return
-      setListings(ownListings || [])
-      await loadReviewsFor(user.id)
       setProfileLoading(false)
+      loadProfileSections(user.id)
     }
 
     loadProfile().catch(() => { if (!ignore) { setProfileError('Could not load this profile. Please try again.'); setProfileLoading(false) } })
@@ -599,10 +595,8 @@ export default function Profile() {
     navigate('/', { replace: true })
   }
 
-  // Mientras llegan los datos no se pinta el perfil: si no, se vería un
-  // esqueleto con los campos vacíos que parece una cuenta sin rellenar.
   if (profileLoading) {
-    return <LoadingScreen fullPage label="Loading profile" />
+    return <PageSkeleton />
   }
 
   // Perfil inexistente o sin permiso para verlo.
@@ -628,7 +622,7 @@ export default function Profile() {
     <div className="app-shell">
       <Navbar compact />
 
-      <main className="container page-section" style={{ maxWidth: 960 }}>
+      <main className="container page-section profile-page">
         {actionError && <p role="alert">{actionError}</p>}
         <section className="panel panel-pad profile-layout">
           <div className="profile-head">
@@ -764,20 +758,34 @@ export default function Profile() {
 
           <div className="stats-grid profile-stats">
             <div className="stat-box"><strong><FiStar aria-hidden="true" /> {profile.rating || '-'}</strong><span>Rating</span></div>
-            <div className="stat-box"><strong>{salesCount}</strong><span>Vehicles sold</span></div>
+            <div className="stat-box"><strong>{listingsLoading ? <Skeleton className="skeleton-line skeleton-stat" /> : profileListingsError ? '–' : salesCount}</strong><span>Vehicles sold</span></div>
             <div className="stat-box"><strong>{profile.joined || '-'}</strong><span>Member since</span></div>
           </div>
-          {!isPublicProfile && profile.email && (
-            <dl className="profile-account-email">
-              <dt>Account email <span>(private)</span></dt>
-              <dd>{profile.email}</dd>
-            </dl>
+          {!isPublicProfile && (profile.email || editing) && (
+            <div className="profile-email-settings">
+              <dl className="profile-account-email">
+                <dt>Account email <span>(private)</span></dt>
+                <dd>{profile.email || 'No email set'}</dd>
+              </dl>
+              {profile.pendingEmail && (
+                <p className="section-subtitle" role="status">Check your inboxes to confirm the change to <strong>{profile.pendingEmail}</strong>.</p>
+              )}
+              {editing && !isDevSessionActive() && (
+                <ProfileEmailForm
+                  currentEmail={profile.email || ''}
+                  onChangeRequested={(email, pendingEmail) => setProfile(current => ({ ...current, email, pendingEmail }))}
+                />
+              )}
+            </div>
           )}
         </section>
 
         <div className="tabs" style={{ margin: '22px 0' }}>
           {profileTabs.map(tab => (
-            <button key={tab.id} className={`chip ${currentTab === tab.id ? 'is-active' : ''}`} type="button" aria-pressed={currentTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+            <button key={tab.id} className={`chip ${currentTab === tab.id ? 'is-active' : ''}`} type="button" aria-pressed={currentTab === tab.id} onClick={() => {
+              if (tab.id === 'saved' && currentTab !== 'saved') setSavedLoading(true)
+              setActiveTab(tab.id)
+            }}>
               {tab.label}
             </button>
           ))}
@@ -788,7 +796,7 @@ export default function Profile() {
         )}
 
         {currentTab === 'listings' && (
-          listings.length === 0 ? (
+          listingsLoading ? <VehicleGridSkeleton label="Loading profile listings" gridClassName="products-grid profile-products-grid" count={4} /> : profileListingsError ? <p role="alert">{profileListingsError}</p> : listings.length === 0 ? (
             <Empty title="No listings yet" action={isPublicProfile ? 'Browse vehicles' : 'List a vehicle'} to={isPublicProfile ? '/' : '/new-product'} />
           ) : (
             <div className="products-grid profile-products-grid">
@@ -807,7 +815,7 @@ export default function Profile() {
 
         {currentTab === 'saved' && !isPublicProfile && (
           savedLoading ? (
-            <LoadingScreen label="Loading saved vehicles" />
+            <VehicleGridSkeleton label="Loading saved vehicles" gridClassName="products-grid profile-products-grid" count={4} />
           ) : saved.length === 0 ? (
             <Empty title="No saved vehicles yet" action="Browse vehicles" to="/" />
           ) : (
@@ -817,7 +825,7 @@ export default function Profile() {
           )
         )}
         {currentTab === 'reviews' && (
-          reviews.length === 0 ? <Empty title="No reviews yet" /> : (
+          reviewsLoading ? <ListSkeleton label="Loading reviews" /> : reviewsError ? <p role="alert">{reviewsError}</p> : reviews.length === 0 ? <Empty title="No reviews yet" /> : (
             <div className="review-list">
               {reviews.map(review => (
                 <article className="panel panel-pad profile-review" key={review.id}>

@@ -4,6 +4,7 @@ import { supabase } from '../services/supabase'
 import { getAuthRedirectUrl, hasAuthLinkError } from '../services/authRedirects'
 import { useSession } from '../services/session'
 import BrandLogo from '../components/BrandLogo'
+import { FormSkeleton } from '../components/Skeletons'
 
 export default function PasswordRecovery({ reset = false }) {
   const { user, loading: sessionLoading } = useSession()
@@ -44,7 +45,7 @@ export default function PasswordRecovery({ reset = false }) {
       <h1 className="section-title">{reset ? 'Set a new password' : 'Recover your account'}</h1>
     </div>
     {done && <p role="status">{reset ? 'Your password has been updated.' : 'If an account matches this address, you will receive a password recovery email.'}</p>}
-    {reset && !done && sessionLoading && !linkFailed && <p role="status">Checking your recovery link…</p>}
+    {reset && !done && sessionLoading && !linkFailed && <FormSkeleton label="Checking your recovery link" />}
     {reset && !done && (linkFailed || (!sessionLoading && !canReset)) && (
       <p role="alert">This recovery link is missing or expired. <Link to="/forgot-password">Request a new link</Link>.</p>
     )}
