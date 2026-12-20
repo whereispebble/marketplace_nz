@@ -13,11 +13,13 @@ import { supabase } from '../services/supabase'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import LoadingScreen from '../components/LoadingScreen'
+import MessageSuggestions from '../components/MessageSuggestions'
 import { loadMockVehicles, saveDevListing } from '../services/devData'
 import { isDevSessionActive } from '../services/devAuth'
 import { isUuid } from '../services/validation'
 import { createAttachmentUrlCache, loadConversationMessages, loadInbox, markConversationMessagesRead, MESSAGES_UPDATED_EVENT, notifyMessagesChanged } from '../services/messaging'
 import { VEHICLE_PLACEHOLDER } from '../constants/branding'
+import { LISTING_STATUS } from '../constants/listingStatus'
 
 /**
  * Conversaciones de ejemplo a partir de los anuncios de prueba.
@@ -94,10 +96,9 @@ export default function Chat() {
   const [messages, setMessages] = useState([])
   const [selectedChatId, setSelectedChatId] = useState(null)
   const [mobileChatOpen, setMobileChatOpen] = useState(Boolean(chatId))
-  const [newMessage, setNewMessage] = useState('')
+  const [messageDrafts, setMessageDrafts] = useState({})
   const [chatError, setChatError] = useState('')
   const [sending, setSending] = useState(false)
-  const [attachment, setAttachment] = useState(null)
   const [attachmentUrls, setAttachmentUrls] = useState({})
   const [attachmentCache] = useState(() => createAttachmentUrlCache(supabase))
   const [messageError, setMessageError] = useState('')
@@ -107,13 +108,18 @@ export default function Chat() {
   const [reviewBusy, setReviewBusy] = useState(false)
   const sendLock = useRef(false)
   const attachmentInputRef = useRef(null)
+  const messageInputRef = useRef(null)
   const activeChatRef = useRef(null)
   const [offerAmount, setOfferAmount] = useState('')
   const [offers, setOffers] = useState({})
   const [currentUser, setCurrentUser] = useState(null)
   const messagesRef = useRef(null)
   const selectedChat = chats.find(chat => chat.id === selectedChatId) || chats[0] || null
-  useEffect(() => { activeChatRef.current = selectedChat?.id }, [selectedChat?.id])
+  const activeChatId = selectedChat?.id
+  const draft = messageDrafts[activeChatId]
+  const newMessage = draft?.content ?? ''
+  const attachment = draft?.attachment ?? null
+  useEffect(() => { activeChatRef.current = activeChatId }, [activeChatId])
   const selectedOffer = selectedChat ? offers[selectedChat.id] : null
   const agreedPrice = selectedOffer?.status === 'accepted' ? selectedOffer.amount : selectedChat?.product?.price
   const sellerUserId = selectedChat?.product?.user_id || selectedChat?.product?.seller_id || selectedChat?.sellerId
@@ -170,7 +176,9 @@ export default function Chat() {
         if (ignore) return
         setChats(mockChats)
         setMessages(MOCK_MESSAGES)
-        const requested = mockChats.find(chat => String(chat.id) === String(chatId) || String(chat.sellerId) === String(chatId) || String(chat.product?.id) === String(chatId))
+        const requested = requestedProductId
+          ? mockChats.find(chat => String(chat.product?.id) === requestedProductId)
+          : mockChats.find(chat => String(chat.id) === chatId || String(chat.sellerId) === chatId || String(chat.product?.id) === chatId)
         setSelectedChatId(requested?.id || mockChats[0]?.id || null)
         setMobileChatOpen(Boolean(chatId || requestedProductId))
         setChatsLoading(false)
@@ -218,7 +226,6 @@ export default function Chat() {
     }
   }, [chatId, requestedProductId, requestedSellerId])
 
-  const activeChatId = selectedChat?.id
   useEffect(() => {
     if (!activeChatId || isDevSessionActive() || !currentUser || !isUuid(activeChatId)) return
     let ignore = false
@@ -309,6 +316,10 @@ export default function Chat() {
     messagesRef.current.scrollTop = messagesRef.current.scrollHeight
   }, [messages.length, activeChatId])
 
+  function updateDraft(changes) {
+    setMessageDrafts(current => ({ ...current, [activeChatId]: { ...current[activeChatId], ...changes } }))
+  }
+
   const handleSend = async () => {
     const content = newMessage.trim()
     if ((!content && !attachment) || content.length > 5000 || !selectedChat || sendLock.current) return
@@ -347,9 +358,12 @@ export default function Chat() {
       notifyMessagesChanged()
       if (activeChatRef.current === targetId) {
         setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message])
-        setNewMessage('')
-        setAttachment(null)
       }
+      setMessageDrafts(current => {
+        const next = { ...current }
+        delete next[targetId]
+        return next
+      })
     } catch {
       setChatError('Message was not confirmed as sent. Check the conversation before retrying.')
     } finally {
@@ -368,7 +382,7 @@ export default function Chat() {
       return
     }
     setChatError('')
-    setAttachment(file)
+    updateDraft({ attachment: file })
   }
 
   const handleMarkSold = async () => {
@@ -630,24 +644,38 @@ export default function Chat() {
             )}
 
             {selectedChat && (
-            <div className="chat-compose">
-              <input ref={attachmentInputRef} type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx" hidden onChange={handleAttachment} />
-              <button className="icon-btn chat-attach" type="button" disabled={sending} onClick={() => attachmentInputRef.current?.click()} aria-label="Attach photo or document"><FiPaperclip /></button>
-              {attachment && <div className="attachment-preview">{attachment.type.startsWith('image/') ? <FiImage /> : <FiFile />}<span>{attachment.name}</span><button type="button" onClick={() => setAttachment(null)} aria-label="Remove attachment"><FiX /></button></div>}
-              <input
-                className="field"
-                type="text"
-                placeholder="Type a message..."
-                value={newMessage}
-                maxLength={5000}
-                disabled={sending}
-                onChange={event => setNewMessage(event.target.value)}
-                onKeyDown={event => event.key === 'Enter' && handleSend()}
-              />
-              <button className="btn btn-primary" type="button" onClick={handleSend} disabled={sending || (!newMessage.trim() && !attachment)} aria-label="Send message">
-                <FiSend />
-              </button>
-            </div>
+              <div className="chat-composer">
+                {!newMessage.trim() && !sending && (currentUser || isDevSessionActive()) && (
+                  <MessageSuggestions
+                    isSeller={isSeller}
+                    isClosed={!selectedChat.product || Boolean(selectedChat.sold_at) || selectedChat.product.status === LISTING_STATUS.SOLD}
+                    onChoose={content => {
+                      updateDraft({ content })
+                      messageInputRef.current?.focus()
+                    }}
+                  />
+                )}
+                {attachment && <div className="attachment-preview">{attachment.type.startsWith('image/') ? <FiImage /> : <FiFile />}<span>{attachment.name}</span><button type="button" disabled={sending} onClick={() => updateDraft({ attachment: null })} aria-label="Remove attachment"><FiX /></button></div>}
+                <div className="chat-compose">
+                  <input ref={attachmentInputRef} type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx" hidden onChange={handleAttachment} />
+                  <button className="icon-btn chat-attach" type="button" disabled={sending} onClick={() => attachmentInputRef.current?.click()} aria-label="Attach photo or document"><FiPaperclip /></button>
+                  <input
+                    ref={messageInputRef}
+                    className="field"
+                    type="text"
+                    aria-label="Message"
+                    placeholder="Type a message..."
+                    value={newMessage}
+                    maxLength={5000}
+                    disabled={sending}
+                    onChange={event => updateDraft({ content: event.target.value })}
+                    onKeyDown={event => event.key === 'Enter' && !event.nativeEvent.isComposing && handleSend()}
+                  />
+                  <button className="btn btn-primary" type="button" onClick={handleSend} disabled={sending || (!newMessage.trim() && !attachment)} aria-label="Send message">
+                    <FiSend aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
             )}
           </section>
         </section>

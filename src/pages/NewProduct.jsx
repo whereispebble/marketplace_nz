@@ -21,6 +21,7 @@ import LoadingScreen from '../components/LoadingScreen'
 import ProductCard from '../components/ProductCard'
 import ProductPrice from '../components/ProductPrice'
 import LocationField from '../components/LocationField'
+import ListingModelField from '../components/ListingModelField'
 import { NZ_VEHICLE_CATALOG, VEHICLE_TYPES } from '../data/nzVehicleCatalog'
 import { findDevListing, saveDevListing } from '../services/devData'
 import { DEV_USER, isDevSessionActive } from '../services/devAuth'
@@ -293,7 +294,8 @@ export default function NewProduct() {
 
     // Cambiar de marca invalida el modelo anterior.
     if (name === 'make') {
-      setForm(current => ({ ...current, make: nextValue, model: '' }))
+      setFieldValue('make', nextValue)
+      setFieldValue('model', '')
       return
     }
 
@@ -730,24 +732,14 @@ export default function NewProduct() {
                   </label>
                 </FieldError>
                 <FieldError errors={fieldErrors} name="model">
-                  <label className="field-group">
-                    <span>Model <em className="field-required" title="Required" aria-hidden="true">*</em></span>
-                    {makeModels.length > 0 ? (
-                      <input
-                        className={fieldErrorClass(fieldErrors, 'model')}
-                        list="publish-model-options"
-                        name="model"
-                        placeholder="Hiace"
-                        value={form.model}
-                        onChange={handleChange}
-                      />
-                    ) : (
-                      <input className={fieldErrorClass(fieldErrors, 'model')} name="model" placeholder="Hiace" value={form.model} onChange={handleChange} />
-                    )}
-                    <datalist id="publish-model-options">
-                      {makeModels.map(item => <option key={item} value={item} />)}
-                    </datalist>
-                  </label>
+                  <ListingModelField
+                    key={`${editingId || 'new'}:${form.make}`}
+                    make={form.make}
+                    models={makeModels}
+                    value={form.model}
+                    invalid={Boolean(fieldErrors.model)}
+                    onChange={value => setFieldValue('model', value)}
+                  />
                 </FieldError>
               </div>
               <FieldError errors={fieldErrors} name="price">

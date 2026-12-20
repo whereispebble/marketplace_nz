@@ -23,7 +23,6 @@ export const DEV_PROFILE = {
   username: 'Dev Tester',
   email: DEV_USER.email,
   location: 'Raglan',
-  phone: '+64 21 000 0000',
   bio: 'Cuenta de prueba para desarrollo. No existe en la base de datos.',
   avatar_url: null,
   rating: 4.7,

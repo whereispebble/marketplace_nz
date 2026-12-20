@@ -5,7 +5,7 @@
  * geocodificador mientras se escribe, asi que se puede publicar o buscar en
  * cualquier punto del pais aunque todavia no haya ningun anuncio alli.
  *
- * Lo comparten el filtro de busqueda y el formulario de publicacion. La fila
+ * Lo comparten la busqueda, la publicacion y el perfil. La fila
  * "My location", que usa la geolocalizacion del dispositivo, solo aparece si se
  * pasa la funcion onUseMyLocation.
  */
@@ -136,6 +136,7 @@ export default function LocationField({
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}
+        aria-invalid={invalid || undefined}
         onChange={event => { setSuggestions([]); setStatus('idle'); setHighlighted(-1); setOpen(true); onChange(event.target.value) }}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}

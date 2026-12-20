@@ -20,6 +20,7 @@ import Footer from '../components/Footer'
 import ProductCard from '../components/ProductCard'
 import ReportButton from '../components/ReportButton'
 import LoadingScreen from '../components/LoadingScreen'
+import LocationField from '../components/LocationField'
 import { getFavoriteProducts } from '../services/favorites'
 import { hasCompleteListing } from '../services/publicationSchema'
 import { PUBLIC_LISTING_STATUSES } from '../constants/listingStatus'
@@ -31,7 +32,6 @@ const EMPTY_PROFILE = {
   username: '',
   email: '',
   location: '',
-  phone: '',
   bio: '',
   avatar_url: null,
   rating: 0,
@@ -57,6 +57,9 @@ export default function Profile() {
   // Pestana visible y estado del formulario de edicion.
   const [activeTab, setActiveTab] = useState('listings')
   const [editing, setEditing] = useState(false)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [locationNeedsSelection, setLocationNeedsSelection] = useState(false)
+  const [locationError, setLocationError] = useState('')
 
   // Guardados: solo se cargan en el perfil propio y nunca en uno ajeno.
   const [saved, setSaved] = useState([])
@@ -77,10 +80,16 @@ export default function Profile() {
   // Evitamos usar total_sales como contador de anuncios: es un campo heredado
   // que puede quedarse desactualizado y nunca representó el total de listings.
   const salesCount = listings.filter(listing => listing.status === 'sold').length
+  const profileTabs = [
+    { id: 'listings', label: 'Listings' },
+    ...(!isPublicProfile ? [{ id: 'saved', label: 'Saved vehicles' }] : []),
+    { id: 'reviews', label: reviews.length ? `Reviews (${reviews.length})` : 'Reviews' },
+  ]
 
   const avatarInputRef = useRef(null)
   const avatarMenuRef = useRef(null)
   const settingsMenuRef = useRef(null)
+  const profileSaveRequest = useRef(null)
   const updatingListings = useRef(new Set())
 
   /**
@@ -104,6 +113,7 @@ export default function Profile() {
     setReviews([])
     setActiveTab('listings')
     setEditing(false)
+    setSavingProfile(false)
     setProfileError('')
     setProfileLoading(true)
 
@@ -126,7 +136,7 @@ export default function Profile() {
         if (ignore) return
         const sellerListing = devListings.find(listing => String(listing.seller?.id) === String(sellerId))
         if (String(sellerId) === String(DEV_PROFILE.id)) {
-          setProfile({ ...DEV_PROFILE, email: '', phone: '' })
+          setProfile({ ...DEV_PROFILE, email: '' })
           setListings(devListings)
         } else if (sellerListing?.seller) {
           setProfile({
@@ -195,7 +205,6 @@ export default function Profile() {
         if (ignore) return
 
         setProfile(DEV_PROFILE)
-        setForm(DEV_PROFILE)
         setListings(devListings)
         setProfileLoading(false)
         return
@@ -203,7 +212,7 @@ export default function Profile() {
 
       const { data: ownProfile, error: ownError } = await supabase
         .from('profiles')
-        .select('*')
+        .select('username, email, location, bio, avatar_url, rating, joined')
         .eq('id', user.id)
         .maybeSingle()
 
@@ -213,7 +222,6 @@ export default function Profile() {
       // Si el perfil aun no existe se usa el correo de la sesion como base.
       const resolvedProfile = { ...EMPTY_PROFILE, email: user.email || '', ...(ownProfile || {}) }
       setProfile(resolvedProfile)
-      setForm(resolvedProfile)
 
       // Aqui si entran todos los estados: el dueno ve tambien sus borradores.
       const { data: ownListings } = await supabase
@@ -229,7 +237,11 @@ export default function Profile() {
     }
 
     loadProfile().catch(() => { if (!ignore) { setProfileError('Could not load this profile. Please try again.'); setProfileLoading(false) } })
-    return () => { ignore = true }
+    return () => {
+      ignore = true
+      profileSaveRequest.current?.abort()
+      profileSaveRequest.current = null
+    }
   }, [isPublicProfile, sellerId, navigate])
 
   // El menu de la foto se cierra al pulsar fuera, como cualquier desplegable.
@@ -398,7 +410,6 @@ export default function Profile() {
 
     if (isDevSessionActive()) {
       setProfile(current => ({ ...current, avatar_url: avatarUrl }))
-      setForm(current => ({ ...current, avatar_url: avatarUrl }))
       return true
     }
 
@@ -409,7 +420,6 @@ export default function Profile() {
     }
 
     setProfile(current => ({ ...current, avatar_url: avatarUrl }))
-    setForm(current => ({ ...current, avatar_url: avatarUrl }))
     return true
   }
 
@@ -469,36 +479,83 @@ export default function Profile() {
     setAvatarMenuOpen(false)
   }
 
-  /**
-   * Guarda los cambios del perfil propio.
-   * Solo se mandan los campos que el usuario puede editar: la reputacion y el
-   * numero de ventas los calcula el sistema, no el navegador.
-   */
-  const handleSave = async () => {
-    if (isDevSessionActive()) { setProfile(current => ({ ...current, ...form })); setEditing(false); return }
-    const user = await getCurrentUser()
-    if (!user) {
-      navigate('/login', { replace: true })
+  const startEditing = event => {
+    event.preventDefault()
+    setForm({ username: profile.username, location: profile.location || '', bio: profile.bio || '' })
+    setLocationNeedsSelection(false)
+    setLocationError('')
+    setActionError('')
+    setSettingsMenuOpen(false)
+    setEditing(true)
+  }
+
+  const handleLocationChange = value => {
+    setForm(current => ({ ...current, location: value }))
+    setLocationNeedsSelection(Boolean(value.trim()))
+    setLocationError('')
+  }
+
+  const handleLocationSelect = place => {
+    setForm(current => ({ ...current, location: place.label }))
+    setLocationNeedsSelection(false)
+    setLocationError('')
+  }
+
+  const handleSave = async event => {
+    event.preventDefault()
+    if (profileSaveRequest.current) return
+    setActionError('')
+    if (locationNeedsSelection) {
+      setLocationError('Select a location in New Zealand from the suggestions.')
       return
     }
 
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        username: form.username,
-        location: form.location,
-        phone: form.phone,
-        bio: form.bio,
-      })
-      .eq('id', user.id)
+    const changes = { username: form.username, bio: form.bio }
+    const location = form.location.trim()
+    // Keep an existing location when the user edits only their name or bio.
+    if (form.location !== (profile.location || '')) changes.location = location || null
 
-    if (error) {
-      setActionError('Could not save your profile. The username may already be taken. Please try again.')
+    if (isDevSessionActive()) {
+      setProfile(current => ({ ...current, ...changes }))
+      setEditing(false)
       return
     }
 
-    setProfile(current => ({ ...current, ...form }))
-    setEditing(false)
+    const request = new AbortController()
+    profileSaveRequest.current = request
+    setSavingProfile(true)
+    try {
+      const user = await getCurrentUser()
+      if (request.signal.aborted) return
+      if (!user) {
+        navigate('/login', { replace: true })
+        return
+      }
+
+      const { data: savedProfile, error } = await supabase
+        .from('profiles')
+        .update(changes)
+        .eq('id', user.id)
+        .select('username, location, bio')
+        .abortSignal(request.signal)
+        .single()
+
+      if (request.signal.aborted) return
+      if (error || !savedProfile) throw error || new Error('Profile not saved')
+      setProfile(current => ({ ...current, ...savedProfile }))
+      setEditing(false)
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setActionError(error?.code === '23505'
+          ? 'This username is already taken. Please choose another one.'
+          : 'Could not save your profile. Please try again.')
+      }
+    } finally {
+      if (profileSaveRequest.current === request) {
+        profileSaveRequest.current = null
+        setSavingProfile(false)
+      }
+    }
   }
 
   /**
@@ -627,26 +684,39 @@ export default function Profile() {
                 {avatarError && <span className="avatar-status is-error">{avatarError}</span>}
               </div>
             )}
-            <div style={{ flex: 1 }}>
+            <div className="profile-summary">
               {editing ? (
-                <div className="form-grid">
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-                    {['username', 'location', 'phone'].map(name => (
-                      <input key={name} className="field" name={name} placeholder={name} value={form[name] || ''} onChange={event => setForm({ ...form, [event.target.name]: event.target.value })} />
-                    ))}
-                  </div>
-                  <textarea className="field" name="bio" placeholder="Bio" value={form.bio || ''} onChange={event => setForm({ ...form, bio: event.target.value })} />
-                </div>
+                <form id="profile-edit" onSubmit={handleSave}>
+                  <fieldset className="form-grid" disabled={savingProfile}>
+                    <h1 className="section-title">Edit profile</h1>
+                    <label className="field-group">
+                      <span>Username</span>
+                      <input className="field" name="username" value={form.username || ''} onChange={event => setForm({ ...form, username: event.target.value })} />
+                    </label>
+                    <div className="field-group">
+                      <LocationField
+                        idPrefix="profile"
+                        value={form.location}
+                        selected={Boolean(form.location && !locationNeedsSelection)}
+                        invalid={Boolean(locationError)}
+                        onChange={handleLocationChange}
+                        onSelect={handleLocationSelect}
+                      />
+                      {locationError && <p className="field-message" role="alert">{locationError}</p>}
+                      <small className="location-hint">Choose a suggestion. Your location appears on your public profile.</small>
+                    </div>
+                    <label className="field-group">
+                      <span>Bio</span>
+                      <textarea className="field" name="bio" value={form.bio} onChange={event => setForm({ ...form, bio: event.target.value })} />
+                    </label>
+                  </fieldset>
+                </form>
               ) : (
-                <>
-                  <h1 className="page-title">{profile.username}</h1>
-                  <p className="muted-row" style={{ marginTop: 10 }}>
-                    <FiMapPin />
-                    {profile.location || 'No location'}
-                    {!isPublicProfile && profile.email ? ` · ${profile.email}` : ''}
-                  </p>
-                  <p className="section-subtitle" style={{ maxWidth: 650 }}>{profile.bio || 'No bio yet.'}</p>
-                </>
+                <div className="profile-identity">
+                  <h1 className="page-title">{profile.username || 'RoadMarket member'}</h1>
+                  {profile.location && <p className="muted-row"><FiMapPin aria-hidden="true" />{profile.location}</p>}
+                  {profile.bio && <p className="section-subtitle profile-bio">{profile.bio}</p>}
+                </div>
               )}
             </div>
             {isPublicProfile && (
@@ -657,50 +727,58 @@ export default function Profile() {
             {!isPublicProfile && <div className="profile-account-actions">
               {editing ? (
                 <>
-                  <button className="btn btn-primary" type="button" onClick={handleSave}>Save</button>
-                  <button className="btn btn-secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>
+                  <button className="btn btn-primary" type="submit" form="profile-edit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save'}</button>
+                  <button className="btn btn-secondary" type="button" disabled={savingProfile} onClick={() => { setEditing(false); setActionError('') }}>Cancel</button>
                 </>
               ) : (
-                <div className="more-menu" ref={settingsMenuRef}>
-                  <button
-                    className="btn btn-secondary profile-settings-btn"
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={settingsMenuOpen}
-                    aria-label="Account settings"
-                    onClick={() => setSettingsMenuOpen(current => !current)}
-                  >
-                    <FiSettings />
+                <>
+                  <button className="btn btn-secondary" type="button" onClick={startEditing}>
+                    <FiEdit3 aria-hidden="true" />Edit profile
                   </button>
-                  {settingsMenuOpen && (
-                    <div className="avatar-menu more-menu-list" role="menu">
-                      <button type="button" role="menuitem" onClick={() => { setSettingsMenuOpen(false); setEditing(true) }}>
-                        <FiEdit3 />
-                        Edit profile
-                      </button>
-                      <button type="button" role="menuitem" className="is-danger" onClick={() => { setSettingsMenuOpen(false); setDeleteAccountOpen(true) }}>
-                        <FiTrash2 />
-                        Delete account
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  <div className="more-menu" ref={settingsMenuRef}>
+                    <button
+                      className="btn btn-secondary profile-settings-btn"
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={settingsMenuOpen}
+                      aria-label="Account settings"
+                      onClick={() => setSettingsMenuOpen(current => !current)}
+                    >
+                      <FiSettings aria-hidden="true" />
+                    </button>
+                    {settingsMenuOpen && (
+                      <div className="avatar-menu more-menu-list" role="menu">
+                        <button type="button" role="menuitem" onClick={() => { setSettingsMenuOpen(false); handleLogout() }}>
+                          <FiLogOut aria-hidden="true" />Log out
+                        </button>
+                        <button type="button" role="menuitem" className="is-danger" onClick={() => { setSettingsMenuOpen(false); setDeleteAccountOpen(true) }}>
+                          <FiTrash2 aria-hidden="true" />Delete account
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
               )}
-              <button className="btn btn-ghost" type="button" onClick={handleLogout}><FiLogOut />Log out</button>
             </div>}
           </div>
 
           <div className="stats-grid profile-stats">
             <div className="stat-box"><strong><FiStar aria-hidden="true" /> {profile.rating || '-'}</strong><span>Rating</span></div>
-            <div className="stat-box"><strong>{salesCount}</strong><span>Sales</span></div>
-            <div className="stat-box"><strong>{profile.joined || '-'}</strong><span>Joined</span></div>
+            <div className="stat-box"><strong>{salesCount}</strong><span>Vehicles sold</span></div>
+            <div className="stat-box"><strong>{profile.joined || '-'}</strong><span>Member since</span></div>
           </div>
+          {!isPublicProfile && profile.email && (
+            <dl className="profile-account-email">
+              <dt>Account email <span>(private)</span></dt>
+              <dd>{profile.email}</dd>
+            </dl>
+          )}
         </section>
 
         <div className="tabs" style={{ margin: '22px 0' }}>
-          {(isPublicProfile ? ['listings', 'reviews'] : ['listings', 'saved', 'reviews']).map(tab => (
-            <button key={tab} className={`chip ${currentTab === tab ? 'is-active' : ''}`} type="button" onClick={() => setActiveTab(tab)}>
-              {tab}
+          {profileTabs.map(tab => (
+            <button key={tab.id} className={`chip ${currentTab === tab.id ? 'is-active' : ''}`} type="button" aria-pressed={currentTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+              {tab.label}
             </button>
           ))}
         </div>
@@ -711,7 +789,7 @@ export default function Profile() {
 
         {currentTab === 'listings' && (
           listings.length === 0 ? (
-            <div className="empty-state panel"><div><FiPackage size={42} /><h2>No listings yet</h2><Link to="/new-product" className="btn btn-primary">List a vehicle</Link></div></div>
+            <Empty title="No listings yet" action={isPublicProfile ? 'Browse vehicles' : 'List a vehicle'} to={isPublicProfile ? '/' : '/new-product'} />
           ) : (
             <div className="products-grid profile-products-grid">
               {listings.map(item => (
