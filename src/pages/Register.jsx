@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FaFacebookF, FaGoogle } from 'react-icons/fa'
+import { FaGoogle } from 'react-icons/fa'
 import { FiArrowRight, FiCheckCircle, FiEye, FiEyeOff } from 'react-icons/fi'
 import { getAuthErrorMessage, supabase } from '../services/supabase'
 import { getAuthRedirectUrl } from '../services/authRedirects'
@@ -77,12 +77,12 @@ export default function Register() {
 
   const handleChange = event => setForm({ ...form, [event.target.name]: event.target.value })
 
-  const handleOAuthSignUp = async provider => {
+  const handleGoogleSignUp = async () => {
     setLoading(true)
     setError('')
     try {
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: 'google',
         options: { redirectTo: getAuthRedirectUrl('/login') },
       })
       if (error) {
@@ -168,16 +168,10 @@ export default function Register() {
 
         {error && <div className="alert">{error}</div>}
 
-        <div className="social-auth-grid">
-          <button className="social-auth-btn" type="button" disabled={loading} onClick={() => handleOAuthSignUp('google')}>
-            <FaGoogle />
-            Continue with Google
-          </button>
-          <button className="social-auth-btn" type="button" disabled={loading} onClick={() => handleOAuthSignUp('facebook')}>
-            <FaFacebookF />
-            Continue with Facebook
-          </button>
-        </div>
+        <button className="social-auth-btn" type="button" disabled={loading} onClick={handleGoogleSignUp}>
+          <FaGoogle aria-hidden="true" />
+          Continue with Google
+        </button>
 
         <div className="auth-divider"><span>or create with email</span></div>
 

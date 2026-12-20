@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FaFacebookF, FaGoogle } from 'react-icons/fa'
+import { FaGoogle } from 'react-icons/fa'
 import { FiArrowRight, FiEye, FiEyeOff, FiLock, FiMail } from 'react-icons/fi'
 import { getAuthErrorMessage, supabase } from '../services/supabase'
 import { getAuthRedirectUrl, hasAuthLinkError, getLoginDestination, rememberLoginDestination, clearLoginDestination } from '../services/authRedirects'
@@ -64,17 +64,13 @@ export default function Login() {
     navigate(destination, { replace: true })
   }
 
-  /**
-   * Identificacion con un proveedor externo (Google o Facebook).
-   * @param {'google'|'facebook'} provider
-   */
-  const handleOAuthLogin = async provider => {
+  const handleGoogleSignIn = async () => {
     setLoading(true)
     setError('')
     try {
       rememberLoginDestination(destination, window.sessionStorage)
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: 'google',
         options: { redirectTo: getAuthRedirectUrl('/login') },
       })
       if (error) {
@@ -103,16 +99,10 @@ export default function Login() {
           <div className="alert" role="alert">{error || 'This sign-in link is invalid or expired. Try signing in again.'}</div>
         )}
 
-        <div className="social-auth-grid">
-          <button className="social-auth-btn social-auth-google" type="button" disabled={loading} onClick={() => handleOAuthLogin('google')}>
-            <FaGoogle />
-            Continue with Google
-          </button>
-          <button className="social-auth-btn social-auth-facebook" type="button" disabled={loading} onClick={() => handleOAuthLogin('facebook')}>
-            <FaFacebookF />
-            Continue with Facebook
-          </button>
-        </div>
+        <button className="social-auth-btn" type="button" disabled={loading} onClick={handleGoogleSignIn}>
+          <FaGoogle aria-hidden="true" />
+          Continue with Google
+        </button>
 
         <div className="auth-divider"><span>or sign in with email</span></div>
 

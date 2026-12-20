@@ -51,12 +51,6 @@
   opacity: 1;
 }
 
-.social-auth-grid {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 18px;
-}
-
 .login-photo-shell .form-shell {
   min-height: 100dvh;
   padding: 24px 16px;
@@ -171,13 +165,9 @@
     line-height: 1.4;
   }
 
-  .login-photo-shell .social-auth-grid {
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
   .login-photo-shell .social-auth-btn {
     min-height: 44px;
+    margin-bottom: 12px;
   }
 
   .login-photo-shell .auth-divider {
@@ -223,6 +213,7 @@
   gap: 10px;
   width: 100%;
   min-height: 48px;
+  margin-bottom: 18px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
