@@ -277,9 +277,7 @@
     --hero-chrome: 176px;
     --hero-reveal-extra: 0px;
     --hero-reveal: calc(var(--hero-chrome) + var(--hero-card-image) + var(--hero-card-body) + var(--hero-reveal-extra));
-    min-height: clamp(240px, calc(100vh - var(--hero-reveal)), 560px);
-    /* svh mantiene el encuadre al aparecer/ocultarse las barras del navegador. */
-    min-height: clamp(240px, calc(100svh - var(--hero-reveal)), 560px);
+    min-height: clamp(240px, calc(var(--hero-viewport-height, 100vh) - var(--hero-reveal)), 560px);
   }
 
   .hero-backdrop {

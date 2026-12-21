@@ -36,6 +36,15 @@ export default function HeroSearch({
   useLayoutEffect(() => {
     const hero = heroRef.current
     const topbar = hero.parentElement?.querySelector(':scope > .topbar')
+    let viewportWidth
+
+    function syncViewportHeight() {
+      // Facebook en iOS cambia incluso 100svh al ocultar sus barras. Mantener
+      // la altura inicial evita desplazar los resultados durante el scroll.
+      if (viewportWidth === window.innerWidth) return
+      viewportWidth = window.innerWidth
+      hero.style.setProperty('--hero-viewport-height', `${window.innerHeight}px`)
+    }
 
     function sizeBackground() {
       // The fixed layer starts at the viewport top so it also covers the hero
@@ -44,11 +53,16 @@ export default function HeroSearch({
       hero.style.setProperty('--hero-image-height', `${bottom}px`)
     }
 
+    syncViewportHeight()
+    window.addEventListener('resize', syncViewportHeight)
     sizeBackground()
     const observer = new ResizeObserver(sizeBackground)
     observer.observe(hero)
     if (topbar) observer.observe(topbar)
-    return () => observer.disconnect()
+    return () => {
+      window.removeEventListener('resize', syncViewportHeight)
+      observer.disconnect()
+    }
   }, [])
 
   return (
