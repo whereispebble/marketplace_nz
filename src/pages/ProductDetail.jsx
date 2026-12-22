@@ -281,13 +281,13 @@ function ProductDetailContent({ id }) {
                 {images.map((image, index) => (
                   <button
                     className={`thumb ${selectedImage === index ? 'is-active' : ''}`}
-                    key={image}
+                    key={`${image}-${index}`}
                     type="button"
                     aria-label={`Show vehicle photo ${index + 1}`}
                     aria-pressed={selectedImage === index}
                     onClick={() => setSelectedImage(index)}
                   >
-                    <img src={image} alt="" />
+                    <img src={image} alt="" loading="lazy" decoding="async" />
                   </button>
                 ))}
               </div>
@@ -453,7 +453,12 @@ function ProductDetailContent({ id }) {
 // bloqueo del scroll de la pagina de detras mientras esta abierto.
 function Lightbox({ images, index, title, onClose, onStep, onSelect }) {
   const touchStartX = useRef(null)
+  const activeThumb = useRef(null)
   const hasMany = images.length > 1
+
+  useEffect(() => {
+    activeThumb.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [index])
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -535,13 +540,14 @@ function Lightbox({ images, index, title, onClose, onStep, onSelect }) {
           {images.map((image, position) => (
             <button
               className={`lightbox-thumb ${position === index ? 'is-active' : ''}`}
+              ref={position === index ? activeThumb : null}
               key={`${image}-${position}`}
               type="button"
               aria-label={`Show photo ${position + 1}`}
               aria-pressed={position === index}
               onClick={() => onSelect(position)}
             >
-              <img src={image} alt="" />
+              <img src={image} alt="" loading="lazy" decoding="async" />
             </button>
           ))}
         </div>

@@ -38,6 +38,9 @@ test('database isolation, conversation integrity and atomic image updates', asyn
  const alignmentSql = await readFile(new URL('../supabase/2026-09-17-remote-schema-alignment.sql', import.meta.url), 'utf8')
  await db.exec(alignmentSql)
  await db.exec(alignmentSql)
+ const photoLimit = await readFile(new URL('../supabase/migrations/20261222092615_product_photo_limit.sql', import.meta.url), 'utf8')
+ await db.exec(photoLimit)
+ await db.exec(photoLimit)
  await db.exec(`insert into auth.users(id,email,raw_user_meta_data) values
  ('${A}','buyer@local.test','{"username":"buyer"}'),('${B}','seller@local.test','{"username":"seller"}'),('${C}','outsider@local.test','{"username":"outsider"}');
  insert into public.products(id,user_id,title,status,price,make,model,location,lat,lng,image,images,location_confirmed,location_source)
@@ -187,6 +190,16 @@ test('database isolation, conversation integrity and atomic image updates', asyn
      await assert.rejects(db.query(`select * from public.start_conversation('${P}','${B}')`))
    })
  })
+ await t.test('20 photos retain their order and a 21st cannot replace them', () => asUser(B, async () => {
+   const urls = Array.from({ length: 20 }, (_, i) => `https://example.test/${i}.jpg`)
+   const updatePhotos = images => db.query(
+     `update public.products set status='available', image=$1, images=$2 where id=$3`,
+     [images[0], JSON.stringify(images), P])
+   await updatePhotos(urls)
+   await assert.rejects(updatePhotos([...urls, 'https://example.test/extra.jpg']), { constraint: 'products_photo_limit' })
+   const result = await db.query('select image_url from public.product_images where product_id=$1 order by sort_order', [P])
+   assert.deepEqual(result.rows.map(row => row.image_url), urls)
+ }))
  await t.test('deleting a listing clears dependants but preserves its conversation history', async () => {
    await asUser(B,async () => assert.equal((await db.query(`delete from public.products where id='${P}' returning id`)).rows[0].id,P))
    assert.equal((await db.query(`select count(*) from public.product_images where product_id='${P}'`)).rows[0].count,0)

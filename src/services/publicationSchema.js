@@ -1,5 +1,7 @@
 import { hasCoordinates } from './validation.js'
 
+export const MAX_LISTING_PHOTOS = 20
+
 export function hasCompleteListing(listing) {
   return [listing.title, listing.make, listing.model, listing.vehicleType, listing.condition, listing.location]
     .every(value => typeof value === 'string' && value.trim().length > 0)
@@ -7,7 +9,7 @@ export function hasCompleteListing(listing) {
     && hasCoordinates(listing)
     && Array.isArray(listing.images)
     && listing.images.length >= 1
-    && listing.images.length <= 5
+    && listing.images.length <= MAX_LISTING_PHOTOS
 }
 
 const locationColumns = ['lat', 'lng']

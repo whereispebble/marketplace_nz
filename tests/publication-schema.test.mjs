@@ -2,7 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
-import { assertPublicationSchema, getPublicationErrorMessage } from '../src/services/publicationSchema.js'
+import { assertPublicationSchema, getPublicationErrorMessage, hasCompleteListing } from '../src/services/publicationSchema.js'
+
+test('activating a listing requires 1 to 20 photos', () => {
+  const listing = {
+    title: 'Toyota Hiace', make: 'Toyota', model: 'Hiace', vehicleType: 'Van',
+    condition: 'Used', location: 'Auckland', lat: -36.85, lng: 174.76, price: 15000,
+  }
+  for (const count of [0, 1, 5, 6, 20, 21]) {
+    const images = Array.from({ length: count }, (_, i) => `https://example.test/${i}.jpg`)
+    assert.equal(hasCompleteListing({ ...listing, images }), count >= 1 && count <= 20)
+  }
+})
 
 test('publication preflight requests schema only and rejects missing columns', async () => {
   const missing = { code: '42703', message: 'column products.lat does not exist' }

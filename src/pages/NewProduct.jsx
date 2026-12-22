@@ -27,7 +27,7 @@ import { findDevListing, saveDevListing } from '../services/devData'
 import { DEV_USER, isDevSessionActive } from '../services/devAuth'
 import { hasCoordinates } from '../services/validation'
 import { isNewZealandCoordinate } from '../services/geocoding'
-import { assertPublicationSchema, getPublicationErrorMessage } from '../services/publicationSchema'
+import { assertPublicationSchema, getPublicationErrorMessage, MAX_LISTING_PHOTOS } from '../services/publicationSchema'
 import { formatProductPrice, getOriginalListingPrice } from '../services/productPrice'
 // Misma foto que el hero de la home, asi que ya viene de cache al navegar
 import sellBackground from '../assets/nz-coastal-hills-background.jpg'
@@ -363,7 +363,7 @@ function NewProductContent({ editingId }) {
 
   const handleImages = event => {
     const files = Array.from(event.target.files || [])
-    const availableSlots = Math.max(0, 5 - images.length)
+    const availableSlots = Math.max(0, MAX_LISTING_PHOTOS - images.length)
     const nextImages = files.slice(0, availableSlots).map(file => ({
       id: `${file.name}-${file.lastModified}-${globalThis.crypto?.randomUUID?.() || Date.now()}`,
       file,
@@ -371,11 +371,15 @@ function NewProductContent({ editingId }) {
     }))
 
     setImages(current => [...current, ...nextImages])
-    if (files.length > availableSlots) setGeneralError('You can upload up to 5 photos.')
+    setFieldErrors(current => ({
+      ...current,
+      images: files.length > availableSlots ? `Only the first ${MAX_LISTING_PHOTOS} photos were kept.` : '',
+    }))
     event.target.value = ''
   }
 
   const removeImage = imageId => {
+    setFieldErrors(current => ({ ...current, images: '' }))
     setImages(current => {
       const removed = current.find(image => image.id === imageId)
       if (removed?.file) URL.revokeObjectURL(removed.preview)
@@ -432,6 +436,9 @@ function NewProductContent({ editingId }) {
 
     if (!isDraft && targetStep >= 3 && images.length === 0) {
       nextErrors.images = 'Add at least one photo before publishing.'
+    }
+    if (images.length > MAX_LISTING_PHOTOS) {
+      nextErrors.images = `Remove photos until you have at most ${MAX_LISTING_PHOTOS}.`
     }
 
     const firstError = Object.keys(nextErrors)[0]
@@ -951,7 +958,7 @@ function NewProductContent({ editingId }) {
                   <input type="file" multiple accept="image/*" onChange={handleImages} style={{ display: 'none' }} />
                   <span>
                     <FiCamera size={38} />
-                    <strong style={{ display: 'block', marginTop: 12, color: 'var(--ink)' }}>Upload up to 5 photos</strong>
+                    <strong style={{ display: 'block', marginTop: 12, color: 'var(--ink)' }}>Upload up to {MAX_LISTING_PHOTOS} photos ({images.length}/{MAX_LISTING_PHOTOS})</strong>
                     <span>Drag photos to reorder. The first photo becomes the cover.</span>
                   </span>
                 </label>
@@ -968,7 +975,7 @@ function NewProductContent({ editingId }) {
                       onDragOver={event => event.preventDefault()}
                       onDrop={() => handleImageDrop(image.id)}
                     >
-                      <img src={image.preview} alt="" />
+                      <img src={image.preview} alt="" loading="lazy" decoding="async" />
                       <span className="photo-order">{index === 0 ? 'Cover' : index + 1}</span>
                       <button className="icon-btn drag-handle" type="button" aria-label="Drag photo">
                         <FiMove />
@@ -1024,7 +1031,7 @@ function NewProductContent({ editingId }) {
                 </div>
                 <div className="preview-summary-row">
                   <span>Photos</span>
-                  <strong>{images.length}/5</strong>
+                  <strong>{images.length}/{MAX_LISTING_PHOTOS}</strong>
                 </div>
                 <p className="section-subtitle">{previewProduct.description}</p>
               </div>
